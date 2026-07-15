@@ -16,3 +16,32 @@ export async function getSubscriptionTier(client: SupabaseClient, userId: string
   const { data } = await client.from('profiles').select('subscription_tier').eq('id', userId).maybeSingle()
   return data?.subscription_tier ?? 'free'
 }
+
+// Mirror of src/lib/tier.js FEATURES/TIER_LIMITS so edge code shares one gating vocabulary.
+// Keep in sync with src/lib/tier.js (there is a sync test in Task 3 Step 2b).
+export const FEATURES = {
+  CUSTOM_BRANDING: 'custom_branding',
+  RECURRING_INVOICES: 'recurring_invoices',
+  TIME_TRACKING: 'time_tracking',
+  EXPENSES: 'expenses',
+  REPORTS: 'reports',
+  GITHUB: 'github',
+  CHANGE_REQUESTS: 'change_requests',
+  VAULT: 'vault',
+} as const
+
+const TIER_FEATURES: Record<string, Set<string>> = {
+  free: new Set(),
+  tier_1: new Set([
+    FEATURES.CUSTOM_BRANDING, FEATURES.RECURRING_INVOICES, FEATURES.TIME_TRACKING,
+    FEATURES.GITHUB, FEATURES.CHANGE_REQUESTS, FEATURES.VAULT,
+  ]),
+  tier_2: new Set([
+    FEATURES.CUSTOM_BRANDING, FEATURES.RECURRING_INVOICES, FEATURES.TIME_TRACKING,
+    FEATURES.EXPENSES, FEATURES.REPORTS, FEATURES.GITHUB, FEATURES.CHANGE_REQUESTS, FEATURES.VAULT,
+  ]),
+}
+
+export function hasFeature(tier: string | null | undefined, feature: string): boolean {
+  return TIER_FEATURES[tier ?? 'free']?.has(feature) ?? false
+}
