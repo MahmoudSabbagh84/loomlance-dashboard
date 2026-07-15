@@ -49,6 +49,13 @@ export function hasFeature(tier, feature) {
   return TIER_LIMITS[tier]?.features.has(feature) ?? false
 }
 
+// Mirrors supabase/functions/_shared/tier.ts isPaidTier — used for gates that aren't tied to a
+// single FEATURES flag (e.g. the API/MCP tab, which every paid plan gets, not a specific add-on).
+export const PAID_TIERS = ['tier_1', 'tier_2']
+export function isPaidTier(tier) {
+  return tier === 'tier_1' || tier === 'tier_2'
+}
+
 // Marketing plan names map to internal tiers: Freelancer = tier_1, Studio = tier_2
 // (Solo = free; Agency = tier_3, coming soon). Keep upgrade copy in marketing terms.
 export const UPGRADE_COPY = Object.freeze({
@@ -90,6 +97,13 @@ export const UPGRADE_COPY = Object.freeze({
   [FEATURES.VAULT]: {
     title: 'Store secrets securely',
     body: () => 'An encrypted vault for API keys, .env files, and client logins. Available on Freelancer and Studio.',
+  },
+  // Not a FEATURES.* flag (see isPaidTier above) — every paid plan gets the API/MCP surface, so
+  // this key is used directly as the UpgradeCard `feature` prop rather than added to FEATURES
+  // (which must stay byte-identical to the edge copy — see api-core/featuresSync.test.ts).
+  api_access: {
+    title: 'Connect an AI assistant',
+    body: () => 'Wire LoomLance into Claude, Cursor, or your own scripts over a personal-access-token API and MCP server. Available on Freelancer and Studio.',
   },
 })
 

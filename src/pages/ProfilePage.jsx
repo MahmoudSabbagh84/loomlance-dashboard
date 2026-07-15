@@ -8,6 +8,7 @@ import { BrandingTab } from '@/features/profile/BrandingTab'
 import { PaymentsTab } from '@/features/profile/PaymentsTab'
 import { SubscriptionTab } from '@/features/profile/SubscriptionTab'
 import { IntegrationsTab } from '@/features/profile/IntegrationsTab'
+import ApiTokensTab from '@/features/api-tokens/ApiTokensTab'
 
 const TABS = [
   { key: 'account', label: 'Account' },
@@ -15,6 +16,7 @@ const TABS = [
   { key: 'branding', label: 'Branding' },
   { key: 'payments', label: 'Payments' },
   { key: 'integrations', label: 'Integrations' },
+  { key: 'api', label: 'API & MCP' },
   { key: 'subscription', label: 'Subscription' },
 ]
 
@@ -33,6 +35,7 @@ export default function ProfilePage() {
         {tab === 'payments' && <PaymentsTab />}
         {tab === 'subscription' && <SubscriptionTab />}
         {tab === 'integrations' && <IntegrationsTab />}
+        {tab === 'api' && <ApiTokensTab />}
       </div>
     </div>
   )

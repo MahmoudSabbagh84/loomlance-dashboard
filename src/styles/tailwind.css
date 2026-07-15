@@ -92,3 +92,72 @@
     appearance: textfield;
   }
 }
+
+/* Driver.js guided-tour popover (see src/hooks/useFeatureTour.js) — retheme the library's
+   default popup to match Slate Pro instead of shipping its generic light-blue look. The
+   `.ll-tour-popover` class is layered on by `popoverClass`, alongside driver's own classes;
+   double-class selectors here outrank the library's single-class defaults. */
+.ll-tour-popover.driver-popover {
+  background-color: var(--color-bg-elevated);
+  color: var(--color-fg);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  box-shadow: 0 10px 25px -5px rgb(0 0 0 / 0.18);
+  font-family: 'Outfit', system-ui, -apple-system, sans-serif;
+  max-width: 22rem;
+  padding: 1rem;
+}
+.ll-tour-popover .driver-popover-title {
+  color: var(--color-fg);
+  font-size: 1rem;
+  font-weight: 600;
+}
+.ll-tour-popover .driver-popover-description {
+  color: var(--color-fg-muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.ll-tour-popover .driver-popover-progress-text {
+  color: var(--color-fg-subtle);
+  font-size: 0.75rem;
+}
+.ll-tour-popover .driver-popover-footer-btn {
+  background-color: var(--color-bg-muted);
+  color: var(--color-fg);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  padding: 5px 12px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.ll-tour-popover .driver-popover-footer-btn:hover,
+.ll-tour-popover .driver-popover-footer-btn:focus-visible {
+  border-color: var(--color-border-strong);
+  background-color: var(--color-bg-elevated);
+}
+.ll-tour-popover .driver-popover-next-btn {
+  background-color: var(--color-primary);
+  color: var(--color-primary-fg);
+  border-color: var(--color-primary);
+}
+.ll-tour-popover .driver-popover-next-btn:hover,
+.ll-tour-popover .driver-popover-next-btn:focus-visible {
+  background-color: var(--color-primary-hover);
+  border-color: var(--color-primary-hover);
+}
+.ll-tour-popover .driver-popover-close-btn {
+  color: var(--color-fg-subtle);
+}
+.ll-tour-popover .driver-popover-close-btn:hover {
+  color: var(--color-fg);
+}
+.ll-tour-popover .driver-popover-arrow {
+  border-color: var(--color-bg-elevated);
+}
+@media (prefers-reduced-motion: reduce) {
+  .driver-fade .driver-overlay,
+  .driver-fade .driver-popover {
+    animation: none;
+  }
+}
