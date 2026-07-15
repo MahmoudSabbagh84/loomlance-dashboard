@@ -62,6 +62,20 @@ describe('feature write capabilities set user_id on insert', () => {
     expect(row.ended_at).toBeTruthy() // required for generate_invoice_from_time_for_project eligibility
   })
 
+  it('log_time carries an explicit hourly_rate straight through to the insert', async () => {
+    const db = stubDb({ id: 't1' })
+    await byName('log_time').handler(ctxWithDb(db), { project_id: 'p1', minutes: 30, hourly_rate: 90 })
+    const row = db.inserted['time_entries'][0] as Record<string, unknown>
+    expect(row.hourly_rate).toBe(90)
+  })
+
+  it('log_time falls back to the tagged contract\'s hourly_rate when none is passed explicitly', async () => {
+    const db = stubDb({ hourly_rate: 75 }) // stubbed contract row returned by the contracts lookup
+    await byName('log_time').handler(ctxWithDb(db), { project_id: 'p1', minutes: 30, contract_id: 'c1' })
+    const row = db.inserted['time_entries'][0] as Record<string, unknown>
+    expect(row.hourly_rate).toBe(75)
+  })
+
   it('create_expense inserts an expenses row with user_id and spent_on (not spent_at)', async () => {
     const db = stubDb({ id: 'e1' })
     await byName('create_expense').handler(ctxWithDb(db), { category: 'Software', amount: 42 })

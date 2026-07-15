@@ -48,7 +48,8 @@ register({ name: 'log_time', feature: FEATURES.TIME_TRACKING, access: 'write',
   summary: 'Log a manual (completed) time entry in minutes against a project',
   input: { type: 'object', properties: {
     project_id: { type: 'string' }, contract_id: { type: 'string' }, minutes: { type: 'number' },
-    description: { type: 'string' }, started_at: { type: 'string' }, billable: { type: 'boolean' } },
+    description: { type: 'string' }, started_at: { type: 'string' }, billable: { type: 'boolean' },
+    hourly_rate: { type: 'number' } },
     required: ['project_id', 'minutes'] },
   rest: { method: 'POST', path: '/v1/time' },
   handler: async (ctx, a) => {
@@ -57,10 +58,24 @@ register({ name: 'log_time', feature: FEATURES.TIME_TRACKING, access: 'write',
     // eligible for generate_invoice_from_time_for_project (requires ended_at IS NOT NULL).
     const startedAt = a.started_at ? new Date(a.started_at as string) : new Date(Date.now() - minutes * 60000)
     const endedAt = new Date(startedAt.getTime() + minutes * 60000)
+    // hourly_rate resolution mirrors the app's client-side logic (TimerStartModal.jsx /
+    // TimeEntryFormModal.jsx: `contract?.hourly_rate ?? profile?.default_hourly_rate ?? null`):
+    // explicit rate wins; else the tagged contract's rate; else the caller's profile default; else
+    // null (never invented). Without this, generate_invoice_from_time_for_project — which prices
+    // each line as coalesce(te.hourly_rate, 0) — would silently bill the line at $0.
+    let hourlyRate = (a.hourly_rate as number | undefined) ?? null
+    if (hourlyRate == null && a.contract_id) {
+      const { data: contract } = await ctx.db.from('contracts').select('hourly_rate').eq('id', a.contract_id).single()
+      hourlyRate = (contract as { hourly_rate?: number } | null)?.hourly_rate ?? null
+    }
+    if (hourlyRate == null) {
+      const { data: profile } = await ctx.db.from('profiles').select('default_hourly_rate').eq('id', ctx.userId).single()
+      hourlyRate = (profile as { default_hourly_rate?: number } | null)?.default_hourly_rate ?? null
+    }
     const row: Record<string, unknown> = {
       user_id: ctx.userId, project_id: a.project_id, contract_id: a.contract_id ?? null,
       started_at: startedAt.toISOString(), ended_at: endedAt.toISOString(),
-      duration_minutes: Math.round(minutes), description: a.description ?? '',
+      duration_minutes: Math.round(minutes), description: a.description ?? '', hourly_rate: hourlyRate,
     }
     if (a.billable !== undefined) row.billable = a.billable
     return (await ctx.db.from('time_entries').insert(row).select('*').single()).data
