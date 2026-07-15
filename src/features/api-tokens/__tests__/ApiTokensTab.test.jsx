@@ -38,12 +38,20 @@ describe('ApiTokensTab gating', () => {
 
   it('paid tier sees the create-token button', async () => {
     renderTab('tier_1')
-    expect(await screen.findByRole('button', { name: /create token/i })).toBeInTheDocument()
+    // listTokens resolves to [] (mocked above), so once settled the empty state renders
+    // alongside the header button — both "Create token" (header) and "Create your first
+    // token" (empty-state CTA) are present. The empty-state CTA only exists once the query
+    // has settled (it's hidden behind the loading skeleton before that), so awaiting it via
+    // findByRole is what actually waits out the loading state — asserting on the ever-present
+    // header button first would resolve instantly, before the empty state renders, and race.
+    expect(await screen.findByRole('button', { name: /create your first token/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^create token$/i })).toBeInTheDocument()
   })
 
   it('paid tier (studio) also sees the create-token button and the connect card', async () => {
     renderTab('tier_2')
-    expect(await screen.findByRole('button', { name: /create token/i })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /create your first token/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^create token$/i })).toBeInTheDocument()
     expect(screen.getByText(/connect an ai assistant/i)).toBeInTheDocument()
   })
 })

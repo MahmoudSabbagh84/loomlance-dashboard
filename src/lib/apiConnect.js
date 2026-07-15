@@ -5,23 +5,25 @@ import { hasFeature, FEATURES } from '@/lib/tier'
 
 const CUSTOM_DOMAIN = 'https://api.loomlance.com'
 
-// Supabase edge functions are served at https://<project-ref>.functions.supabase.co/<name>
-// (see supabase/functions/api/index.ts + mcp/index.ts, which mount without a /functions/v1
-// prefix). Derive the project ref from VITE_SUPABASE_URL (https://<ref>.supabase.co).
-export function getFunctionsHost() {
+// Supabase's actual function invocation URL (per @supabase/supabase-js + docs) is
+// <VITE_SUPABASE_URL>/functions/v1/<name> — NOT <ref>.functions.supabase.co. Derive the
+// functions base straight from VITE_SUPABASE_URL so it always matches the real host.
+export function getFunctionsBase() {
   const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || ''
-  const match = supabaseUrl.match(/^https?:\/\/([a-z0-9-]+)\.supabase\.co/i)
-  return match ? `https://${match[1]}.functions.supabase.co` : null
+  return supabaseUrl ? `${supabaseUrl.replace(/\/$/, '')}/functions/v1` : null
 }
 
 export function getMcpUrl() {
-  const host = getFunctionsHost()
-  return { stable: `${CUSTOM_DOMAIN}/mcp`, live: host ? `${host}/mcp` : null }
+  const base = getFunctionsBase()
+  return { stable: `${CUSTOM_DOMAIN}/mcp`, live: base ? `${base}/mcp` : null }
 }
 
+// The REST edge function (supabase/functions/api/index.ts) is mounted at /functions/v1/api and
+// strips a leading /api segment off its own pathname, so /functions/v1/api/v1/... is the correct
+// invocation shape — the function name IS "api", and "v1" is the API's own version prefix.
 export function getRestBaseUrl() {
-  const host = getFunctionsHost()
-  return { stable: `${CUSTOM_DOMAIN}/v1`, live: host ? `${host}/api/v1` : null }
+  const base = getFunctionsBase()
+  return { stable: `${CUSTOM_DOMAIN}/v1`, live: base ? `${base}/api/v1` : null }
 }
 
 // Always-on core, available to every connected paid account (feature: null in the registry).

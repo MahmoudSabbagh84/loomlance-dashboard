@@ -121,7 +121,7 @@ export default function ApiTokensTab({ tier: tierProp } = {}) {
             description="Create a token to connect Claude, Cursor, or your own scripts to your LoomLance account."
             action={
               <Button onClick={() => setCreateOpen(true)}>
-                <Plus className="size-4" /> Create token
+                <Plus className="size-4" /> Create your first token
               </Button>
             }
           />
