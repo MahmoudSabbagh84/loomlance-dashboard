@@ -24,3 +24,4 @@ register({
 
 import './capabilities/core.ts' // self-registers the core group
 import './capabilities/features_write.ts' // self-registers time/expense/change-request groups
+import './capabilities/features_read.ts' // self-registers reports/github/recurring/vault-metadata groups
