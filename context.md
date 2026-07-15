@@ -1,3 +1,4 @@
+
 # Continuation Context — LoomLance Dashboard
 
 > **Purpose:** Hand off this work session to a fresh Claude Code session (possibly on another computer) so it can pick up with no re-explanation. Read top-to-bottom, then see **"Where we are right now."**

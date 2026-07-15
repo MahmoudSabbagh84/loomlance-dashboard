@@ -42,7 +42,7 @@ export async function buildContext(
   const tier = await getSubscriptionTier(serviceDb, resolved.userId)
   const ownerJwt = await mintOwnerJwt(env.JWT_SECRET, resolved.userId)
   const db = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY, {
-    global: { headers: { Authorization: `Bearer ${ownerJwt}` } }, auth: { persistSession: false },
+    global: { headers: { Authorization: `Bearer ${ownerJwt}` } }, auth: { persistSession: false, autoRefreshToken: false },
   })
   return { userId: resolved.userId, tier, scope: resolved.scope, db }
 }
