@@ -3,6 +3,7 @@
 import { corsHeadersFor, json as jsonBase } from '../_shared/cors.ts'
 import { authenticate, errorResponse } from '../_shared/api-core/run.ts'
 import { handleMcp } from '../_shared/api-core/mcp.ts'
+import { audit } from '../_shared/api-core/limits.ts'
 import '../_shared/api-core/capabilities.ts'
 
 const env = () => ({
@@ -20,7 +21,15 @@ Deno.serve(async (req) => {
 
   const message = await req.json().catch(() => null)
   if (!message) return json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }, 400)
-  const response = await handleMcp(ctx, message)
+  const response = await handleMcp(ctx, message) as { error?: unknown } | null
+  // Audit only actual capability dispatch (tools/call), and only when it didn't error out —
+  // initialize/tools.list don't run a capability, so they're not audited. Best-effort: never
+  // let an audit-insert failure clobber the real JSON-RPC response.
+  if (message.method === 'tools/call' && response && !response.error) {
+    const toolName = (message.params?.name as string) ?? 'unknown'
+    await audit(ctx._serviceDb, { token_id: ctx._tokenId, user_id: ctx.userId, capability: toolName, status: 200 })
+      .catch(() => {})
+  }
   if (response === null) return new Response(null, { status: 202, headers: corsHeadersFor(req) })
   return json(response, 200)
 })

@@ -37,12 +37,12 @@ export async function resolveToken(serviceDb: SupabaseClient, rawSecret: string)
 export async function buildContext(
   env: { SUPABASE_URL: string; SUPABASE_ANON_KEY: string; SUPABASE_SERVICE_ROLE_KEY: string; JWT_SECRET: string },
   serviceDb: SupabaseClient,
-  resolved: { userId: string; scope: TokenScope },
+  resolved: { userId: string; scope: TokenScope; tokenId: string },
 ): Promise<ApiContext> {
   const tier = await getSubscriptionTier(serviceDb, resolved.userId)
   const ownerJwt = await mintOwnerJwt(env.JWT_SECRET, resolved.userId)
   const db = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY, {
     global: { headers: { Authorization: `Bearer ${ownerJwt}` } }, auth: { persistSession: false, autoRefreshToken: false },
   })
-  return { userId: resolved.userId, tier, scope: resolved.scope, db }
+  return { userId: resolved.userId, tier, scope: resolved.scope, db, _serviceDb: serviceDb, _tokenId: resolved.tokenId }
 }

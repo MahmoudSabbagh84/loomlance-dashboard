@@ -1,4 +1,5 @@
 // supabase/functions/_shared/api-core/types.ts
+import type { SupabaseClient } from 'jsr:@supabase/supabase-js@2'
 import type { TokenScope } from './tokens.ts'
 export type { TokenScope }
 
@@ -11,6 +12,8 @@ export type ApiContext = {
   tier: string
   scope: TokenScope
   db: import('jsr:@supabase/supabase-js@2').SupabaseClient // owner-scoped (RLS applies)
+  _serviceDb: SupabaseClient // service-role client, for rate-limit/audit bookkeeping only
+  _tokenId: string
 }
 
 export type Capability = {
