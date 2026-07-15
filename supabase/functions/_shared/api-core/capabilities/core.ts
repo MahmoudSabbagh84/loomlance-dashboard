@@ -22,9 +22,9 @@ const rows = (r: { data: unknown }) => r.data ?? []
 
 // ---- Clients ----
 register({ name: 'list_clients', feature: null, access: 'read',
-  summary: 'List the caller\'s clients', input: { type: 'object' },
+  summary: 'List the caller\'s (non-archived) clients', input: { type: 'object' },
   rest: { method: 'GET', path: '/v1/clients' },
-  handler: async (ctx: ApiContext) => rows(await ctx.db.from('clients').select('*').order('name')) })
+  handler: async (ctx: ApiContext) => rows(await ctx.db.from('clients').select('*').is('archived_at', null).order('name')) })
 
 register({ name: 'get_client', feature: null, access: 'read',
   summary: 'Get one client by id', input: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
@@ -51,11 +51,11 @@ register({ name: 'update_client', feature: null, access: 'write',
 
 // ---- Projects ----
 register({ name: 'list_projects', feature: null, access: 'read',
-  summary: 'List projects (optionally filter by client_id or status)',
+  summary: 'List (non-archived) projects (optionally filter by client_id or status)',
   input: { type: 'object', properties: { client_id: { type: 'string' }, status: { type: 'string' } } },
   rest: { method: 'GET', path: '/v1/projects' },
   handler: async (ctx, a) => {
-    let q = ctx.db.from('projects').select('*').order('created_at', { ascending: false })
+    let q = ctx.db.from('projects').select('*').is('archived_at', null).order('created_at', { ascending: false })
     if (a.client_id) q = q.eq('client_id', a.client_id)
     if (a.status) q = q.eq('status', a.status)
     return rows(await q)
@@ -168,19 +168,25 @@ register({ name: 'create_draft_invoice', feature: null, access: 'write',
   handler: async (ctx, a) => {
     // invoice_number is NOT NULL + unique per user with no DB default — generated the same way the
     // app does (src/api/invoices.js nextInvoiceNumber -> next_invoice_number RPC).
-    const invoiceNumber = (await ctx.db.rpc('next_invoice_number', { p_user_id: ctx.userId })) as
-      { data: string } | string
-    const number = typeof invoiceNumber === 'string' ? invoiceNumber : invoiceNumber.data
+    const invoiceNumberRes = (await ctx.db.rpc('next_invoice_number', { p_user_id: ctx.userId })) as
+      { data: string; error: unknown } | string
+    if (typeof invoiceNumberRes !== 'string' && (invoiceNumberRes.error || !invoiceNumberRes.data))
+      throw new Error('Could not create draft invoice')
+    const number = typeof invoiceNumberRes === 'string' ? invoiceNumberRes : invoiceNumberRes.data
     // due_date is NOT NULL with no DB default; default to 14 days out when the caller omits it.
     const dueDate = (a.due_date as string | undefined)
       ?? new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
-    const inv = (await ctx.db.from('invoices').insert({
+    const invRes = (await ctx.db.from('invoices').insert({
       user_id: ctx.userId, client_id: a.client_id, project_id: a.project_id ?? null,
       invoice_number: number, due_date: dueDate, currency: a.currency ?? 'USD',
       status: 'draft',                                          // forced — no caller override
-    }).select('id').single()).data as { id: string }
+    }).select('id').single()) as { data: { id: string } | null; error: unknown }
+    if (invRes.error || !invRes.data) throw new Error('Could not create draft invoice')
+    const inv = invRes.data
+    // invoice_line_items.user_id is NOT NULL with an RLS `with check (user_id = auth.uid())` —
+    // every row must carry it (matches src/api/invoices.js createInvoice's line-item mapping).
     const lines = (a.lines as Array<Record<string, unknown>>).map((l, i) => ({
-      invoice_id: inv.id, position: i, description: l.description ?? '',
+      invoice_id: inv.id, user_id: ctx.userId, position: i, description: l.description ?? '',
       quantity: l.quantity ?? 1, unit_price: l.unit_price ?? 0,
     }))
     await ctx.db.from('invoice_line_items').insert(lines)
