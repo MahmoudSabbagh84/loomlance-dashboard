@@ -4,7 +4,7 @@ import { createClient } from 'jsr:@supabase/supabase-js@2'
 import { registry } from './capabilities.ts'
 import { assertAllowed, GateError } from './gate.ts'
 import { resolveToken, buildContext } from './context.ts'
-import { getSubscriptionTier } from '../tier.ts'
+import { getSubscriptionTier, isPaidTier } from '../tier.ts'
 import { enforceRateLimit } from './limits.ts'
 import type { ApiContext, Capability } from './types.ts'
 
@@ -21,6 +21,7 @@ export async function authenticate(authHeader: string | null, env: Env): Promise
   const serviceDb = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
   const resolved = await resolveToken(serviceDb, secret)
   const tier = await getSubscriptionTier(serviceDb, resolved.userId)
+  if (!isPaidTier(tier)) throw new GateError('UPGRADE_REQUIRED', 'The API requires a Freelancer or Studio plan', 403)
   await enforceRateLimit(serviceDb, resolved.tokenId, tier) // reject over-limit calls before any capability runs
   return buildContext(env, serviceDb, resolved)
 }

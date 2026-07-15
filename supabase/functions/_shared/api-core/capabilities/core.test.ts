@@ -7,20 +7,25 @@ import type { ApiContext } from '../types.ts'
 // Minimal chainable stub of the Supabase query builder used by the handlers. Routes `from(table)`
 // by table name so callers can distinguish e.g. the `invoices` insert from the `invoice_line_items`
 // insert, and records every `.insert(...)` payload (keyed by table) so tests can assert on it.
-function stubDb(rows: unknown, rpcResult: unknown = { data: 'INV-0001', error: null }) {
+function stubDb(
+  rows: unknown,
+  rpcResult: unknown = { data: 'INV-0001', error: null },
+  errorTables: Set<string> = new Set(),
+) {
   const res = { data: rows, error: null }
   const inserted: Record<string, unknown[]> = {}
   function makeQb(table: string) {
     const qb: Record<string, unknown> = {}
+    const tableRes = errorTables.has(table) ? { data: null, error: { message: `stubbed ${table} insert error` } } : res
     for (const m of ['select', 'eq', 'order', 'limit', 'update', 'is']) qb[m] = () => qb
     qb.insert = (payload: unknown) => {
       const rowsIn = Array.isArray(payload) ? payload : [payload]
       inserted[table] = (inserted[table] ?? []).concat(rowsIn)
       return qb
     }
-    ;(qb as { single: unknown }).single = async () => (Array.isArray(rows) ? { data: rows[0], error: null } : res)
-    ;(qb as { maybeSingle: unknown }).maybeSingle = async () => (Array.isArray(rows) ? { data: rows[0], error: null } : res)
-    ;(qb as { then: unknown }).then = (r: (v: typeof res) => unknown) => r(res)
+    ;(qb as { single: unknown }).single = async () => (Array.isArray(rows) ? { data: rows[0], error: null } : tableRes)
+    ;(qb as { maybeSingle: unknown }).maybeSingle = async () => (Array.isArray(rows) ? { data: rows[0], error: null } : tableRes)
+    ;(qb as { then: unknown }).then = (r: (v: typeof res) => unknown) => r(tableRes)
     return qb
   }
   return { from: (table: string) => makeQb(table), rpc: async () => rpcResult, inserted }
@@ -68,5 +73,13 @@ describe('core capabilities registered', () => {
     expect(lineItemRows).toBeTruthy()
     expect(lineItemRows.length).toBe(2)
     for (const row of lineItemRows) expect((row as { user_id: unknown }).user_id).toBe('u')
+  })
+  it('create_draft_invoice rejects when the invoice_line_items insert errors (does not silently succeed)', async () => {
+    const db = stubDb({ id: 'inv-1' }, undefined, new Set(['invoice_line_items']))
+    const cap = byName('create_draft_invoice')
+    await expect(cap.handler(ctxWithDb(db), {
+      client_id: 'c1',
+      lines: [{ description: 'Design work', quantity: 2, unit_price: 100 }],
+    })).rejects.toThrow('Could not create invoice line items')
   })
 })

@@ -108,8 +108,9 @@ register({ name: 'create_task', feature: null, access: 'write',
     let columnId = a.column_id as string | undefined
     if (!columnId) {
       const col = (await ctx.db.from('kanban_columns').select('id')
-        .eq('project_id', a.project_id).order('position').limit(1).single()).data as { id: string } | null
-      columnId = col?.id
+        .eq('project_id', a.project_id).order('position').limit(1).maybeSingle()).data as { id: string } | null
+      if (!col) throw new Error('Project has no board columns')
+      columnId = col.id
     }
     return (await ctx.db.from('tasks')
       .insert({ user_id: ctx.userId, project_id: a.project_id, column_id: columnId, title: a.title })
@@ -189,6 +190,7 @@ register({ name: 'create_draft_invoice', feature: null, access: 'write',
       invoice_id: inv.id, user_id: ctx.userId, position: i, description: l.description ?? '',
       quantity: l.quantity ?? 1, unit_price: l.unit_price ?? 0,
     }))
-    await ctx.db.from('invoice_line_items').insert(lines)
+    const lineItemsRes = (await ctx.db.from('invoice_line_items').insert(lines)) as { error: unknown }
+    if (lineItemsRes.error) throw new Error('Could not create invoice line items')
     return (await ctx.db.from('invoices').select('*, invoice_line_items(*)').eq('id', inv.id).single()).data
   } })
