@@ -43,6 +43,16 @@ export function matchRest(method: string, pathname: string): { cap: Capability; 
   return null
 }
 
+export function assembleArgs(
+  pathParams: Record<string, string>,
+  searchParams: URLSearchParams,
+  body: Record<string, unknown>,
+): Record<string, unknown> {
+  // Path params are authoritative: applied last so they win over query and body keys
+  // (e.g. a JSON body containing `id` must never override the `:id` in the URL path).
+  return { ...body, ...Object.fromEntries(searchParams), ...pathParams }
+}
+
 export function errorResponse(e: unknown): { status: number; body: { error: { code: string; message: string } } } {
   if (e instanceof GateError) return { status: e.status, body: { error: { code: e.code, message: e.message } } }
   return { status: 500, body: { error: { code: 'INTERNAL', message: 'Something went wrong' } } }

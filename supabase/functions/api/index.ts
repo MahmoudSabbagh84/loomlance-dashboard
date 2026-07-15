@@ -1,6 +1,6 @@
 // Versioned REST front over the shared api-core. Deploy: npx supabase functions deploy api
 import { corsHeadersFor, json as jsonBase } from '../_shared/cors.ts'
-import { authenticate, matchRest, runCapability, errorResponse } from '../_shared/api-core/run.ts'
+import { authenticate, matchRest, runCapability, errorResponse, assembleArgs } from '../_shared/api-core/run.ts'
 import '../_shared/api-core/capabilities.ts' // populate the registry (all groups self-register)
 
 const env = () => ({
@@ -18,8 +18,8 @@ Deno.serve(async (req) => {
     const pathname = url.pathname.replace(/^\/api/, '') || '/'
     const match = matchRest(req.method, pathname)
     if (!match) return json({ error: { code: 'NOT_FOUND', message: 'Unknown endpoint' } }, 404)
-    const args: Record<string, unknown> = { ...match.params, ...Object.fromEntries(url.searchParams) }
-    if (req.method !== 'GET') Object.assign(args, await req.json().catch(() => ({})))
+    const body = req.method === 'GET' ? {} : await req.json().catch(() => ({}))
+    const args = assembleArgs(match.params, url.searchParams, body)
     return json(await runCapability(ctx, match.cap, args), 200)
   } catch (e) {
     const { status, body } = errorResponse(e)

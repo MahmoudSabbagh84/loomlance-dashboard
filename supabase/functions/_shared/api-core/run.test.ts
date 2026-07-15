@@ -1,6 +1,6 @@
 // supabase/functions/_shared/api-core/run.test.ts
 import { describe, it, expect } from 'vitest'
-import { extractBearer, matchRest, errorResponse } from './run.ts'
+import { extractBearer, matchRest, errorResponse, assembleArgs } from './run.ts'
 import { GateError } from './gate.ts'
 import '../api-core/capabilities.ts' // populate registry
 
@@ -24,6 +24,17 @@ describe('matchRest', () => {
   })
   it('returns null for an unknown path', () => {
     expect(matchRest('GET', '/v1/nope')).toBeNull()
+  })
+})
+
+describe('assembleArgs', () => {
+  it('path params win over both query and body (path authority prevents id spoofing)', () => {
+    const args = assembleArgs({ id: 'PATH' }, new URLSearchParams('id=QUERY'), { id: 'BODY', name: 'x' })
+    expect(args).toEqual({ id: 'PATH', name: 'x' })
+  })
+  it('query wins over body for a non-path key', () => {
+    const args = assembleArgs({}, new URLSearchParams('name=fromQuery'), { name: 'fromBody' })
+    expect(args.name).toBe('fromQuery')
   })
 })
 
