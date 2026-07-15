@@ -9,15 +9,17 @@
 //     four DIRECT QUERIES (fetchPayments, fetchExpensesInRange, fetchOpenInvoices,
 //     fetchTimeEntriesInRange) whose results are aggregated client-side in src/lib/reports.js
 //     (revenueReport/plReport/agingReport/timeReport — pure display-layer bucketing, e.g. by-month,
-//     by-client, aging buckets). Porting that aggregation layer into the edge function is out of
-//     scope for a read-only listing capability (no other capability group in this codebase
-//     duplicates client aggregation — list_time_entries/list_expenses etc. all return raw rows), so
-//     each report capability instead mirrors the exact underlying DIRECT QUERY from reports.js:
-//       - revenue_summary   -> fetchPayments(from,to): invoice_payments + invoices/clients/projects
-//       - profit_and_loss   -> fetchPayments(from,to) + fetchExpensesInRange(from,to) (both feed PnL)
-//       - aging_report      -> fetchOpenInvoices(): invoices in ('sent','viewed','overdue') + line items
-//       - time_summary      -> fetchTimeEntriesInRange(from,to): completed (ended_at not null) entries
-//     `from`/`to` are the same half-open UTC day range reports.js uses (`nextDay` helper ported below).
+//     by-client, aging buckets). These 4 capabilities are named/spec'd as *summary/report* tools for
+//     an AI assistant consumer ("what's my revenue this quarter?"), so they run the same underlying
+//     query AND then pass the rows through the matching aggregator (ported to ../../reports.ts, kept
+//     in sync with src/lib/reports.js) before returning — an aggregated summary, not raw rows:
+//       - revenue_summary   -> fetchPayments(from,to) -> revenueReport(payments, range)
+//       - profit_and_loss   -> fetchPayments + fetchExpensesInRange(from,to) -> plReport(...)
+//       - aging_report      -> fetchOpenInvoices() -> agingReport(openInvoices, today)
+//       - time_summary      -> fetchTimeEntriesInRange(from,to) -> timeReport(entries)
+//     `from`/`to` are optional; when omitted they default to a trailing-12-months window ending
+//     today (see `defaultRange` below). The underlying queries mirror the same half-open UTC day
+//     range reports.js uses (`nextDay` helper ported below).
 //   - GitHub: table is `project_repos` (matches the brief) but its real columns are `id, user_id,
 //     project_id, installation_id, repo_id, repo_full_name, default_branch, connected_at,
 //     disconnected_at` (verified: supabase/migrations/20260630000000_github_foundation.sql). There is
@@ -34,6 +36,7 @@
 import { register } from '../registry.ts'
 import { FEATURES } from '../../tier.ts'
 import type { ApiContext } from '../types.ts'
+import { iso, revenueReport, plReport, agingReport, timeReport, type DateRange } from '../../reports.ts'
 
 const rows = (r: { data: unknown }) => r.data ?? []
 
@@ -45,53 +48,77 @@ function nextDay(dateStr: string): string {
   return d.toISOString().slice(0, 10)
 }
 
+// Default window when `from`/`to` are omitted: trailing 12 months (first day of 11 months ago)
+// through today. `today` is computed here, at request time, in the handler — the pure aggregators
+// in ../../reports.ts never call `new Date()` themselves.
+function defaultRange(today: Date): DateRange {
+  const y = today.getFullYear()
+  const m = today.getMonth()
+  return { from: iso(new Date(y, m - 11, 1)), to: iso(today) }
+}
+
+function resolveRange(a: Record<string, unknown>, today: Date): DateRange {
+  const fallback = defaultRange(today)
+  return { from: (a.from as string) ?? fallback.from, to: (a.to as string) ?? fallback.to }
+}
+
 const dateRange = { from: { type: 'string' }, to: { type: 'string' } }
 
-// ---- Reports (REPORTS, Studio only) — mirrors src/api/reports.js's direct queries exactly ----
+// ---- Reports (REPORTS, Studio only) — aggregated summaries, ported from src/lib/reports.js ----
 register({ name: 'revenue_summary', feature: FEATURES.REPORTS, access: 'read',
-  summary: 'Payments received in a date range (revenue), with client/project context',
-  input: { type: 'object', properties: dateRange, required: ['from', 'to'] },
+  summary: 'Aggregated revenue summary (payments received) for a date range, by month/client/project/currency',
+  input: { type: 'object', properties: dateRange },
   rest: { method: 'GET', path: '/v1/reports/revenue-summary' },
-  handler: async (ctx: ApiContext, a) => rows(await ctx.db.from('invoice_payments')
-    .select('amount, currency, paid_at, invoices(client_id, project_id, clients(name), projects(name))')
-    .gte('paid_at', `${a.from}T00:00:00Z`)
-    .lt('paid_at', `${nextDay(a.to as string)}T00:00:00Z`)) })
-
-register({ name: 'profit_and_loss', feature: FEATURES.REPORTS, access: 'read',
-  summary: 'Payments (revenue) and expenses in a date range, for profit-and-loss reporting',
-  input: { type: 'object', properties: dateRange, required: ['from', 'to'] },
-  rest: { method: 'GET', path: '/v1/reports/profit-and-loss' },
-  handler: async (ctx, a) => {
-    const from = a.from as string
-    const to = a.to as string
+  handler: async (ctx: ApiContext, a) => {
+    const range = resolveRange(a, new Date())
     const payments = rows(await ctx.db.from('invoice_payments')
       .select('amount, currency, paid_at, invoices(client_id, project_id, clients(name), projects(name))')
-      .gte('paid_at', `${from}T00:00:00Z`)
-      .lt('paid_at', `${nextDay(to)}T00:00:00Z`))
+      .gte('paid_at', `${range.from}T00:00:00Z`)
+      .lt('paid_at', `${nextDay(range.to)}T00:00:00Z`))
+    return revenueReport(payments as never[], range)
+  } })
+
+register({ name: 'profit_and_loss', feature: FEATURES.REPORTS, access: 'read',
+  summary: 'Aggregated profit-and-loss summary (revenue vs expenses, net) for a date range, by month/currency',
+  input: { type: 'object', properties: dateRange },
+  rest: { method: 'GET', path: '/v1/reports/profit-and-loss' },
+  handler: async (ctx, a) => {
+    const range = resolveRange(a, new Date())
+    const payments = rows(await ctx.db.from('invoice_payments')
+      .select('amount, currency, paid_at, invoices(client_id, project_id, clients(name), projects(name))')
+      .gte('paid_at', `${range.from}T00:00:00Z`)
+      .lt('paid_at', `${nextDay(range.to)}T00:00:00Z`))
     const expenses = rows(await ctx.db.from('expenses')
       .select('amount, currency, spent_on')
-      .gte('spent_on', from)
-      .lte('spent_on', to))
-    return { payments, expenses }
+      .gte('spent_on', range.from)
+      .lte('spent_on', range.to))
+    return plReport(payments as never[], expenses as never[], range)
   } })
 
 register({ name: 'aging_report', feature: FEATURES.REPORTS, access: 'read',
-  summary: 'Open (sent/viewed/overdue) invoices with line items, for accounts-receivable aging',
+  summary: 'Aggregated accounts-receivable aging summary (open invoices bucketed by days past due), by currency',
   input: { type: 'object' },
   rest: { method: 'GET', path: '/v1/reports/aging-report' },
-  handler: async (ctx) => rows(await ctx.db.from('invoices')
-    .select('id, invoice_number, currency, due_date, status, clients(name), invoice_line_items(quantity, unit_price, tax_rate, discount_rate)')
-    .in('status', ['sent', 'viewed', 'overdue'])) })
+  handler: async (ctx) => {
+    const openInvoices = rows(await ctx.db.from('invoices')
+      .select('id, invoice_number, currency, due_date, status, clients(name), invoice_line_items(quantity, unit_price, tax_rate, discount_rate)')
+      .in('status', ['sent', 'viewed', 'overdue']))
+    return agingReport(openInvoices as never[], new Date())
+  } })
 
 register({ name: 'time_summary', feature: FEATURES.REPORTS, access: 'read',
-  summary: 'Completed (ended) tracked time entries in a date range, with project context',
-  input: { type: 'object', properties: dateRange, required: ['from', 'to'] },
+  summary: 'Aggregated tracked-time summary (billable/non-billable hours + amount) for a date range, by project',
+  input: { type: 'object', properties: dateRange },
   rest: { method: 'GET', path: '/v1/reports/time-summary' },
-  handler: async (ctx, a) => rows(await ctx.db.from('time_entries')
-    .select('duration_minutes, billable, hourly_rate, project_id, projects(name)')
-    .not('ended_at', 'is', null)
-    .gte('started_at', `${a.from}T00:00:00Z`)
-    .lt('started_at', `${nextDay(a.to as string)}T00:00:00Z`)) })
+  handler: async (ctx, a) => {
+    const range = resolveRange(a, new Date())
+    const entries = rows(await ctx.db.from('time_entries')
+      .select('duration_minutes, billable, hourly_rate, project_id, projects(name)')
+      .not('ended_at', 'is', null)
+      .gte('started_at', `${range.from}T00:00:00Z`)
+      .lt('started_at', `${nextDay(range.to)}T00:00:00Z`))
+    return timeReport(entries as never[])
+  } })
 
 // ---- GitHub (GITHUB, Freelancer+), read-only ----
 register({ name: 'list_repos', feature: FEATURES.GITHUB, access: 'read',
