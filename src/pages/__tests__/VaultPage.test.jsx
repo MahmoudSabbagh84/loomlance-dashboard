@@ -5,9 +5,11 @@ import { MemoryRouter } from 'react-router-dom'
 import VaultPage from '../VaultPage'
 import * as vault from '@/hooks/useVault'
 import * as projects from '@/hooks/useProjects'
+import { useProfile } from '@/hooks/useProfile'
 
 vi.mock('@/hooks/useVault')
 vi.mock('@/hooks/useProjects')
+vi.mock('@/hooks/useProfile')
 
 const idle = { mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }
 const rows = [
@@ -26,6 +28,7 @@ beforeEach(() => {
   vault.useDeleteVaultCredential.mockReturnValue(idle)
   vault.useRevealVaultSecret.mockReturnValue(idle)
   projects.useProjects.mockReturnValue({ data: [] })
+  useProfile.mockReturnValue({ data: { subscription_tier: 'tier_2' } })
 })
 
 describe('VaultPage', () => {

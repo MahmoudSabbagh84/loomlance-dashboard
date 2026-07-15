@@ -58,7 +58,7 @@ export function ChangeRequestModal({ open, project, onClose }) {
           <Input id="cr-title" value={form.title} onChange={(e) => set('title', e.target.value)} placeholder="e.g. Extra API endpoints" />
         </div>
         <div>
-          <Label htmlFor="cr-desc">What's changing</Label>
+          <Label htmlFor="cr-desc">What&apos;s changing</Label>
           <Textarea id="cr-desc" rows={3} value={form.description} onChange={(e) => set('description', e.target.value)} placeholder="Describe the out-of-scope work the client is approving." />
         </div>
         <div className="grid grid-cols-2 gap-3">

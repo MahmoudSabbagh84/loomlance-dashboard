@@ -16,7 +16,7 @@ import { useAdminUserDetail, useCompTier, useBanUser, useUnbanUser } from '@/hoo
 import { useProfile } from '@/hooks/useProfile'
 import { formatCurrency } from '@/lib/currency'
 import { formatDate, relativeTime } from '@/lib/date'
-import { isBanned } from './AdminUsersPage'
+import { isBanned } from '@/lib/adminUsers'
 
 const DEMO_USER_ID = 'd3a70000-0000-4000-8000-000000000001'
 const TIERS = ['free', 'tier_1', 'tier_2']

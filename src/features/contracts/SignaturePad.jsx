@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/Button'
 
 // A minimal draw-your-signature canvas. Emits the PNG data URL via onChange on each stroke end;
 // Clear resets to ''. No external dependency; pointer events cover mouse + touch.
-export function SignaturePad({ value, onChange }) {
+export function SignaturePad({ onChange }) {
   const canvasRef = useRef(null)
   const drawing = useRef(false)
 

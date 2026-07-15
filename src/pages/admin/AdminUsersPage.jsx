@@ -11,13 +11,10 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { Button } from '@/components/ui/Button'
 import { useAdminUsers } from '@/hooks/useAdminUsers'
 import { relativeTime } from '@/lib/date'
+import { isBanned } from '@/lib/adminUsers'
 
 const TIER_LABEL = { free: 'Free', tier_1: 'Tier 1', tier_2: 'Tier 2' }
 const DEMO_USER_ID = 'd3a70000-0000-4000-8000-000000000001'
-
-export function isBanned(u) {
-  return !!u.banned_until && new Date(u.banned_until) > new Date()
-}
 
 export default function AdminUsersPage() {
   const { data: users, isLoading, isError, refetch } = useAdminUsers()

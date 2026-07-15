@@ -4,8 +4,10 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { ChangeRequestsPanel } from '../ChangeRequestsPanel'
 import * as hooks from '@/hooks/useChangeRequests'
+import { useProfile } from '@/hooks/useProfile'
 
 vi.mock('@/hooks/useChangeRequests')
+vi.mock('@/hooks/useProfile')
 
 const project = { id: 'p1', client_id: 'c1', budget_currency: 'USD' }
 const idle = { mutate: vi.fn(), isPending: false }
@@ -29,6 +31,7 @@ beforeEach(() => {
   hooks.useBillChangeRequest.mockReturnValue(idle)
   hooks.useDeleteChangeRequest.mockReturnValue(idle)
   hooks.useCreateChangeRequest.mockReturnValue(idle)
+  useProfile.mockReturnValue({ data: { subscription_tier: 'tier_2' } })
 })
 
 describe('ChangeRequestsPanel', () => {
