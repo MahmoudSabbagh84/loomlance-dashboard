@@ -434,6 +434,15 @@ verify_jwt = true
 [functions.github-repos]
 verify_jwt = true
 
+# API + MCP fronts authenticate with LoomLance personal access tokens (lmnc_*), not Supabase
+# JWTs. The gateway must NOT pre-verify the Authorization header or every PAT request 401s
+# before our own auth runs (see _shared/api-core/run.ts: authenticate).
+[functions.api]
+verify_jwt = false
+
+[functions.mcp]
+verify_jwt = false
+
 [functions.github-link-repo]
 verify_jwt = true
 
