@@ -42,3 +42,24 @@ describe('handleMcp tools/call gate', () => {
     expect(await handleMcp(ctx('tier_1', 'read'), { jsonrpc: '2.0', method: 'notifications/initialized' })).toBeNull()
   })
 })
+
+describe('handleMcp tools/call error hygiene', () => {
+  const call = (c: ApiContext, name: string, args: Record<string, unknown>) =>
+    handleMcp(c, { jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name, arguments: args } }) as
+      Promise<{ error?: { message: string } }>
+
+  it('never returns raw internal error text to the caller', async () => {
+    const leaky = { ...ctx('tier_2', 'read_write'),
+      db: { from: () => { throw new Error('pg: relation "clients" column secret_x leaked') } } as never }
+    const res = await call(leaky, 'list_clients', {})
+    expect(res.error?.message).toBe('Tool failed')
+  })
+  it('still explains invalid arguments so the agent can correct itself', async () => {
+    const res = await call(ctx('tier_2', 'read_write'), 'create_client', {})
+    expect(res.error?.message).toMatch(/name/)
+  })
+  it('still explains gate denials', async () => {
+    const res = await call(ctx('tier_1', 'read'), 'create_client', { name: 'x' })
+    expect(res.error?.message).toMatch(/read-only/)
+  })
+})

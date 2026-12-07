@@ -34,6 +34,21 @@ export async function resolveToken(serviceDb: SupabaseClient, rawSecret: string)
   return { userId: data.user_id, scope: data.scope as TokenScope, tokenId: data.id }
 }
 
+// A token keeps working only while its owner could still sign in. An admin ban blocks sign-in
+// (GoTrue) but PostgREST never consults ban state, so without this an existing token would
+// outlive the ban. Checked live (not by revoking tokens) so an unban restores access cleanly.
+export async function assertNotBanned(serviceDb: SupabaseClient, userId: string): Promise<void> {
+  const { data, error } = await serviceDb.auth.admin.getUserById(userId)
+  if (error) {
+    console.error('ban check failed', error)
+    throw new GateError('AUTH_UNAVAILABLE', 'Could not verify the account', 503)
+  }
+  const user = data?.user as { banned_until?: string | null } | null | undefined
+  if (!user) throw new GateError('INVALID_TOKEN', 'Invalid API token', 401)
+  if (user.banned_until && new Date(user.banned_until).getTime() > Date.now())
+    throw new GateError('ACCOUNT_SUSPENDED', 'This account is suspended', 403)
+}
+
 export async function buildContext(
   env: { SUPABASE_URL: string; SUPABASE_ANON_KEY: string; SUPABASE_SERVICE_ROLE_KEY: string; JWT_SECRET: string },
   serviceDb: SupabaseClient,

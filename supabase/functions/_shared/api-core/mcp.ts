@@ -1,7 +1,7 @@
 // supabase/functions/_shared/api-core/mcp.ts
 // Minimal MCP (JSON-RPC 2.0) protocol handling over the shared capability registry.
 import { registry } from './capabilities.ts'
-import { filterCapabilities, assertAllowed } from './gate.ts'
+import { filterCapabilities, assertAllowed, GateError } from './gate.ts'
 import { runCapability } from './run.ts'
 import type { ApiContext, Capability } from './types.ts'
 
@@ -33,7 +33,11 @@ export async function handleMcp(ctx: ApiContext, msg: {
         const result = await runCapability(ctx, cap, (msg.params?.arguments as Record<string, unknown>) ?? {})
         return ok(msg.id, { content: [{ type: 'text', text: JSON.stringify(result) }] })
       } catch (e) {
-        return err(msg.id, -32000, e instanceof Error ? e.message : 'Tool failed')
+        // GateError messages are written for the caller (gate denials, invalid args, known failure
+        // modes). Anything else is internal — log it, return a generic message (no schema leaks).
+        if (e instanceof GateError) return err(msg.id, -32000, e.message)
+        console.error('mcp tools/call failed', name, e)
+        return err(msg.id, -32000, 'Tool failed')
       }
     }
     default:

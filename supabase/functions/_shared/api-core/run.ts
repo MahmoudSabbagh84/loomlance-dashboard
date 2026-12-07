@@ -3,9 +3,11 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2'
 import { registry } from './capabilities.ts'
 import { assertAllowed, GateError } from './gate.ts'
-import { resolveToken, buildContext } from './context.ts'
+import { resolveToken, buildContext, assertNotBanned } from './context.ts'
 import { getSubscriptionTier, isPaidTier } from '../tier.ts'
 import { enforceRateLimit } from './limits.ts'
+import { validateArgs } from './validate.ts'
+import { redactSensitive } from './redact.ts'
 import type { ApiContext, Capability } from './types.ts'
 
 export function extractBearer(authHeader: string | null): string {
@@ -20,6 +22,7 @@ export async function authenticate(authHeader: string | null, env: Env): Promise
   const secret = extractBearer(authHeader)
   const serviceDb = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
   const resolved = await resolveToken(serviceDb, secret)
+  await assertNotBanned(serviceDb, resolved.userId)
   const tier = await getSubscriptionTier(serviceDb, resolved.userId)
   if (!isPaidTier(tier)) throw new GateError('UPGRADE_REQUIRED', 'The API requires a Freelancer or Studio plan', 403)
   await enforceRateLimit(serviceDb, resolved.tokenId, tier) // reject over-limit calls before any capability runs
@@ -28,7 +31,19 @@ export async function authenticate(authHeader: string | null, env: Env): Promise
 
 export async function runCapability(ctx: ApiContext, cap: Capability, args: Record<string, unknown>): Promise<unknown> {
   assertAllowed(cap, ctx.tier, ctx.scope)
-  return cap.handler(ctx, args)
+  // LLM clients often send null for parameters they don't use; treat null as "not provided" (at any
+  // depth) so a required key still fails clearly and handlers never write a null they weren't meant
+  // to. Consequence, by design: the API cannot clear a field to null — that stays a dashboard action.
+  const provided = dropNulls(args) as Record<string, unknown>
+  validateArgs(cap.input, provided) // never trust the client to have honored the advertised schema
+  return redactSensitive(await cap.handler(ctx, provided))
+}
+
+function dropNulls(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(dropNulls)
+  if (v && typeof v === 'object')
+    return Object.fromEntries(Object.entries(v).filter(([, x]) => x !== null).map(([k, x]) => [k, dropNulls(x)]))
+  return v
 }
 
 export function matchRest(method: string, pathname: string): { cap: Capability; params: Record<string, string> } | null {

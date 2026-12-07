@@ -3,8 +3,15 @@ import type { SupabaseClient } from 'jsr:@supabase/supabase-js@2'
 import type { TokenScope } from './tokens.ts'
 export type { TokenScope }
 
-// JSON Schema subset we use for tool input validation (also serves MCP inputSchema).
-export type JsonSchema = { type: 'object'; properties?: Record<string, unknown>; required?: string[] }
+// JSON Schema subset we use for tool input validation (also serves MCP inputSchema). validate.ts
+// enforces exactly these keywords at runtime; objects reject keys not listed in `properties`.
+export type PropSchema =
+  | { type: 'string'; format?: 'uuid' | 'date' | 'date-time'; minLength?: number; maxLength?: number; enum?: string[]; description?: string }
+  | { type: 'number' | 'integer'; minimum?: number; maximum?: number; exclusiveMinimum?: number; description?: string }
+  | { type: 'boolean'; description?: string }
+  | { type: 'array'; items?: PropSchema; minItems?: number; maxItems?: number; description?: string }
+  | { type: 'object'; properties?: Record<string, PropSchema>; required?: string[]; description?: string }
+export type JsonSchema = { type: 'object'; properties?: Record<string, PropSchema>; required?: string[] }
 
 // Filled in by context.ts; import-only here to avoid a cycle.
 export type ApiContext = {

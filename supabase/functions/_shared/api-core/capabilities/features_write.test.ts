@@ -62,14 +62,9 @@ describe('feature write capabilities set user_id on insert', () => {
     expect(row.ended_at).toBeTruthy() // required for generate_invoice_from_time_for_project eligibility
   })
 
-  it('log_time carries an explicit hourly_rate straight through to the insert', async () => {
-    const db = stubDb({ id: 't1' })
-    await byName('log_time').handler(ctxWithDb(db), { project_id: 'p1', minutes: 30, hourly_rate: 90 })
-    const row = db.inserted['time_entries'][0] as Record<string, unknown>
-    expect(row.hourly_rate).toBe(90)
-  })
-
-  it('log_time falls back to the tagged contract\'s hourly_rate when none is passed explicitly', async () => {
+  // (2026-11-15 audit, A7) The caller can no longer supply hourly_rate — prices come from the
+  // contract or profile the human set. See hardening.test.ts for the smuggled-rate regression.
+  it('log_time takes the tagged contract\'s hourly_rate', async () => {
     const db = stubDb({ hourly_rate: 75 }) // stubbed contract row returned by the contracts lookup
     await byName('log_time').handler(ctxWithDb(db), { project_id: 'p1', minutes: 30, contract_id: 'c1' })
     const row = db.inserted['time_entries'][0] as Record<string, unknown>

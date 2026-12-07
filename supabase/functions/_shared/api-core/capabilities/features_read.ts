@@ -30,12 +30,14 @@
 //   - Recurring: table + columns match src/api/recurring-templates.js's SELECT exactly (no changes).
 //   - Vault: table `vault_credentials` (matches brief). Real secret columns are `secret_ciphertext,
 //     secret_iv, wrapped_dek, dek_iv, enc_version` (verified:
-//     supabase/migrations/20260708192730_vault_credentials.sql) — EXCLUDED. The safe column list
-//     mirrors src/api/vault.js's META_COLS exactly: id, project_id, label, type, username, url,
-//     notes, last_accessed_at, created_at.
+//     supabase/migrations/20260708192730_vault_credentials.sql) — EXCLUDED. The column list is
+//     src/api/vault.js's META_COLS minus `notes` (2026-11-15 audit, A2: notes are plaintext and
+//     people paste secrets into them): id, project_id, label, type, username, url,
+//     last_accessed_at, created_at.
 import { register } from '../registry.ts'
 import { FEATURES } from '../../tier.ts'
 import type { ApiContext } from '../types.ts'
+import { uuid, date } from '../schema.ts'
 import { iso, revenueReport, plReport, agingReport, timeReport, type DateRange } from '../../reports.ts'
 
 const rows = (r: { data: unknown }) => r.data ?? []
@@ -62,7 +64,7 @@ function resolveRange(a: Record<string, unknown>, today: Date): DateRange {
   return { from: (a.from as string) ?? fallback.from, to: (a.to as string) ?? fallback.to }
 }
 
-const dateRange = { from: { type: 'string' }, to: { type: 'string' } }
+const dateRange = { from: date, to: date }
 
 // ---- Reports (REPORTS, Studio only) — aggregated summaries, ported from src/lib/reports.js ----
 register({ name: 'revenue_summary', feature: FEATURES.REPORTS, access: 'read',
@@ -131,7 +133,7 @@ register({ name: 'list_repos', feature: FEATURES.GITHUB, access: 'read',
 
 register({ name: 'list_repo_issues', feature: FEATURES.GITHUB, access: 'read',
   summary: 'List open mirrored GitHub issues for a linked project repo',
-  input: { type: 'object', properties: { project_id: { type: 'string' } }, required: ['project_id'] },
+  input: { type: 'object', properties: { project_id: uuid }, required: ['project_id'] },
   rest: { method: 'GET', path: '/v1/github/issues' },
   handler: async (ctx, a) => rows(await ctx.db.from('github_issue_cards')
     .select('id, issue_number, title, html_url, labels, assignee_login')
@@ -148,9 +150,9 @@ register({ name: 'list_recurring_templates', feature: FEATURES.RECURRING_INVOICE
 
 // ---- Vault (VAULT, Freelancer+), METADATA ONLY — the secret is never returned ----
 register({ name: 'list_vault_entries', feature: FEATURES.VAULT, access: 'read',
-  summary: 'List vault entry metadata (label/type/url/username). The secret value is never returned.',
+  summary: 'List vault entry metadata (label/type/url/username). Secrets and notes are never returned.',
   input: { type: 'object' },
   rest: { method: 'GET', path: '/v1/vault' },
   handler: async (ctx) => rows(await ctx.db.from('vault_credentials')
-    .select('id, project_id, label, type, username, url, notes, last_accessed_at, created_at')
+    .select('id, project_id, label, type, username, url, last_accessed_at, created_at')
     .order('created_at', { ascending: false })) })
