@@ -22,12 +22,19 @@ separate prod project might be missing:
 ```bash
 npx supabase migration list --linked
 #   expect: 20260715153551_api_tokens  and  20260715170849_api_rate_audit  present
-npx supabase db push               # no-op if already applied
 ```
 
-### 1b. Security hardening migration (NOT yet applied — apply before deploying the functions)
+> ⚠️ **Don't use `npx supabase db push` on this project.** Many migrations from June 2026 were applied
+> under different version numbers than the local files (e.g. local `20260619020000_expenses` vs live
+> `20260619032518`), so the CLI refuses or tries to re-apply old migrations. Apply new migrations one at
+> a time (Supabase MCP `apply_migration` or the SQL editor), then rename the local file to the version
+> the database recorded. Repairing the history (`supabase migration repair`) is a separate cleanup.
+> Also: the latest CLI (v3) rejects this `config.toml` (`[inbucket]` is no longer supported) — use
+> `npx supabase@2 …` until the config is updated.
 
-`20261115210000_api_security_hardening.sql` (from the 2026-11-15 audit,
+### 1b. Security hardening migration — ✅ APPLIED 2026-12-07 (version 20261207214218)
+
+`20261207214218_api_security_hardening.sql` (from the 2026-11-15 audit,
 `docs/security/2026-11-15-api-mcp-security-audit.md`):
 - locks `api_rate_bump` to the server (it was callable by anyone);
 - narrows what a signed-in user can write on `api_tokens` to exactly what the dashboard needs
@@ -38,7 +45,9 @@ npx supabase db push               # no-op if already applied
 
 The migration is idempotent (safe to re-run). The final version was verified against the live schema
 inside a rolled-back transaction on 2026-11-18 (11/11 checks passed, nothing persisted — see the
-audit's Status section). Apply with `npx supabase db push`, then confirm:
+audit's Status section). Applied 2026-12-07 through the Supabase MCP `apply_migration`; all checks below
+passed on the live database (plus: service role can still call `api_rate_bump`, `revoked_at` stays
+updatable, the expiry constraint exists, zero never-expiring tokens). To re-confirm:
 
 ```sql
 select has_function_privilege('anon', 'public.api_rate_bump(uuid,timestamptz,integer)', 'execute'); -- expect false

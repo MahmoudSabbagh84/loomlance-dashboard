@@ -1,4 +1,4 @@
--- supabase/migrations/20261115210000_api_security_hardening.sql
+-- supabase/migrations/20261207214218_api_security_hardening.sql
 -- API + MCP hardening from the 2026-11-15 rogue-AI audit (docs/security/2026-11-15-api-mcp-security-audit.md).
 -- Re-runnable: every statement is idempotent.
 
