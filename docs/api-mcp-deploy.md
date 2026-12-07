@@ -2,7 +2,9 @@
 
 > Feature is code-complete on `main` (commits `268266a..6a03cb2`). This runbook covers the
 > owner-only steps to take it live. Project ref: `zbipqfsqxnvrzhpdjvvy`.
-> Unit tests green (360/360), build green. Edge functions NOT yet deployed.
+> Release check 2026-12-07: unit tests 406/406, lint clean, production build OK, `deno check` (Deno 2.9.6) of
+> `api/index.ts` + `mcp/index.ts` clean. Edge functions NOT yet deployed. The Tier A security work
+> (2026-11-15 audit) is uncommitted in the working tree — commit it before deploying or pushing.
 
 ## Prerequisites
 
@@ -23,6 +25,34 @@ npx supabase migration list --linked
 npx supabase db push               # no-op if already applied
 ```
 
+### 1b. Security hardening migration (NOT yet applied — apply before deploying the functions)
+
+`20261115210000_api_security_hardening.sql` (from the 2026-11-15 audit,
+`docs/security/2026-11-15-api-mcp-security-audit.md`):
+- locks `api_rate_bump` to the server (it was callable by anyone);
+- narrows what a signed-in user can write on `api_tokens` to exactly what the dashboard needs
+  (insert the token's own fields; update only `revoked_at`) and makes revocation one-way;
+- backfills legacy never-expiring tokens, then requires every token to expire within 366 days
+  (the dashboard now offers 30 / 90 / 365 days);
+- revokes all of a user's API tokens whenever their password changes (trigger on `auth.users`).
+
+The migration is idempotent (safe to re-run). The final version was verified against the live schema
+inside a rolled-back transaction on 2026-11-18 (11/11 checks passed, nothing persisted — see the
+audit's Status section). Apply with `npx supabase db push`, then confirm:
+
+```sql
+select has_function_privilege('anon', 'public.api_rate_bump(uuid,timestamptz,integer)', 'execute'); -- expect false
+select count(*) from pg_trigger where tgname in
+  ('on_auth_password_change_revoke_api_tokens', 'api_tokens_revocation_is_final');                    -- expect 2
+select has_column_privilege('authenticated', 'public.api_tokens', 'scope', 'update');               -- expect false
+select has_column_privilege('authenticated', 'public.api_tokens', 'created_at', 'insert');          -- expect false
+```
+
+### 1c. Turn on leaked-password protection (dashboard toggle)
+
+Supabase Dashboard → Authentication → Password security → enable "Leaked password protection".
+Flagged by the Supabase security advisor; a stolen password is the cheapest way to get a token.
+
 ## 2. Set the JWT secret (REQUIRED — the owner-JWT minting needs it)
 
 `buildContext` mints a short-lived owner JWT (HS256) so capability handlers run under the caller's
@@ -37,11 +67,14 @@ npx supabase secrets set JWT_SECRET="<paste the project's JWT secret>"
 > `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` are auto-injected into edge
 > functions — do NOT set those.
 
-> ⚠️ **Watch item:** this assumes the project still exposes a legacy shared HS256 "JWT Secret."
-> If the dashboard shows **JWT signing keys** (asymmetric ES256/RS256) instead, there is no shared
-> secret to paste and the minted HS256 token may be rejected by the gateway. The step-5 data call
-> is the canary — if `/me` works but `/clients` 401s, this is why. Fix would be to sign the owner
-> JWT with the project's active signing key (revisit `_shared/api-core/context.ts:mintOwnerJwt`).
+> ⚠️ **Checked 2026-12-07: the project signs logins with an ES256 signing key** (the project's
+> `/auth/v1/.well-known/jwks.json` publishes one EC P-256 key). The legacy anon key is still enabled,
+> which means the **legacy JWT secret is still trusted**, so HS256 owner JWTs should verify today.
+> Paste the **Legacy JWT secret** (Dashboard → Project Settings → JWT Keys → Legacy JWT secret).
+> **Do not revoke the legacy JWT secret or disable the legacy API keys while the API depends on it** —
+> every data call would start failing. The step-5 data call is the canary: if `/me` works but
+> `/clients` 401s, this is why. Lasting fix (before any legacy-key cleanup): stop minting owner JWTs
+> from the shared secret (revisit `_shared/api-core/context.ts:mintOwnerJwt`).
 
 ## 3. Deploy the two edge functions
 
