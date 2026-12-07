@@ -15,6 +15,12 @@ export async function listTokens() {
 // edge verify path) and inserts only the hash + prefix. The raw secret never leaves this
 // function's return value; it is not persisted anywhere and cannot be re-fetched afterward.
 export async function createToken({ name, scope, expiresAt }) {
+  // Every token must expire (DB constraint api_tokens_bounded_expiry: at most 366 days out).
+  if (!expiresAt) {
+    const err = new Error('A token must have an expiry date')
+    err.userMessage = 'Choose when this token expires'
+    throw err
+  }
   const { secret, prefix, hash } = await generateToken(scope)
   const {
     data: { user },
@@ -27,7 +33,7 @@ export async function createToken({ name, scope, expiresAt }) {
       scope,
       token_hash: hash,
       token_prefix: prefix,
-      expires_at: expiresAt ?? null,
+      expires_at: expiresAt,
     })
     .select('id')
     .single()
