@@ -59,8 +59,12 @@ select has_column_privilege('authenticated', 'public.api_tokens', 'created_at', 
 
 ### 1c. Turn on leaked-password protection (dashboard toggle)
 
-Supabase Dashboard → Authentication → Password security → enable "Leaked password protection".
+Supabase Dashboard → Authentication → Sign In / Providers → **Email** provider → enable
+"Prevent use of leaked passwords" → Save
+(direct: `https://supabase.com/dashboard/project/zbipqfsqxnvrzhpdjvvy/auth/providers?provider=Email`).
 Flagged by the Supabase security advisor; a stolen password is the cheapest way to get a token.
+**Pro plan and above only** — on the Free plan the option is greyed out/absent; then skip this step
+(non-blocking for the API deploy) and revisit if the project moves to Pro.
 
 ## 2. Set the JWT secret (REQUIRED — the owner-JWT minting needs it)
 
