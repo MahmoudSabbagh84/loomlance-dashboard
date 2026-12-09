@@ -13,6 +13,8 @@ import { useProfile, useUpdateProfile } from '@/hooks/useProfile'
 import { useAutosaveForm } from '@/hooks/useAutosave'
 import { useUser } from '@/hooks/useAuth'
 import { updatePassword } from '@/api/auth'
+import { newPasswordSchema } from '@/lib/password'
+import { PasswordRequirements } from '@/features/auth/PasswordRequirements'
 
 const profileSchema = z.object({
   display_name: z.string().min(1, 'Required').max(120),
@@ -20,10 +22,20 @@ const profileSchema = z.object({
 
 const passwordSchema = z
   .object({
-    new_password: z.string().min(8, 'Min 8 characters'),
+    current_password: z.string().min(1, 'Enter your current password.'),
+    new_password: newPasswordSchema,
     confirm: z.string(),
   })
-  .refine((d) => d.new_password === d.confirm, { message: 'Must match', path: ['confirm'] })
+  .refine((d) => d.new_password === d.confirm, { message: 'Passwords don’t match.', path: ['confirm'] })
+
+// Supabase errors that belong to one field are shown under it instead of in a toast.
+const PASSWORD_ERROR_FIELD = {
+  CURRENT_PASSWORD_WRONG: 'current_password',
+  CURRENT_PASSWORD_REQUIRED: 'current_password',
+  PASSWORD_WEAK: 'new_password',
+  PASSWORD_BREACHED: 'new_password',
+  SAME_PASSWORD: 'new_password',
+}
 
 export function AccountTab() {
   const { data: profile } = useProfile()
@@ -38,8 +50,9 @@ export function AccountTab() {
   })
   const pwForm = useForm({
     resolver: zodResolver(passwordSchema),
-    defaultValues: { new_password: '', confirm: '' },
+    defaultValues: { current_password: '', new_password: '', confirm: '' },
   })
+  const pwErrors = pwForm.formState.errors
 
   const profileSave = useAutosaveForm({
     watch: profileForm.watch,
@@ -49,14 +62,16 @@ export function AccountTab() {
     },
   })
 
-  const onPassword = async ({ new_password }) => {
+  const onPassword = async ({ current_password, new_password }) => {
     setPwSubmitting(true)
     try {
-      await updatePassword(new_password)
+      await updatePassword(new_password, current_password)
       toast.success('Password updated')
       pwForm.reset()
     } catch (e) {
-      toast.error(e.userMessage ?? 'Could not update password')
+      const field = PASSWORD_ERROR_FIELD[e.code]
+      if (field) pwForm.setError(field, { message: e.userMessage }, { shouldFocus: true })
+      else toast.error(e.userMessage ?? 'Couldn’t update your password. Try again.')
     } finally {
       setPwSubmitting(false)
     }
@@ -84,14 +99,41 @@ export function AccountTab() {
       <Card as="form" onSubmit={pwForm.handleSubmit(onPassword)} className="space-y-4">
         <h3 className="text-sm font-semibold">Change password</h3>
         <div>
-          <Label htmlFor="new_password">New password</Label>
-          <Input id="new_password" type="password" autoComplete="new-password" {...pwForm.register('new_password')} />
-          <FieldError>{pwForm.formState.errors.new_password?.message}</FieldError>
+          <Label htmlFor="current_password">Current password</Label>
+          <Input
+            id="current_password"
+            type="password"
+            autoComplete="current-password"
+            aria-invalid={pwErrors.current_password ? 'true' : undefined}
+            aria-describedby={pwErrors.current_password ? 'current_password-error' : undefined}
+            {...pwForm.register('current_password')}
+          />
+          <FieldError id="current_password-error">{pwErrors.current_password?.message}</FieldError>
         </div>
         <div>
-          <Label htmlFor="confirm">Confirm password</Label>
-          <Input id="confirm" type="password" autoComplete="new-password" {...pwForm.register('confirm')} />
-          <FieldError>{pwForm.formState.errors.confirm?.message}</FieldError>
+          <Label htmlFor="new_password">New password</Label>
+          <Input
+            id="new_password"
+            type="password"
+            autoComplete="new-password"
+            aria-invalid={pwErrors.new_password ? 'true' : undefined}
+            aria-describedby={pwErrors.new_password ? 'new_password-error new_password-reqs' : 'new_password-reqs'}
+            {...pwForm.register('new_password')}
+          />
+          <FieldError id="new_password-error">{pwErrors.new_password?.message}</FieldError>
+          <PasswordRequirements id="new_password-reqs" password={pwForm.watch('new_password')} />
+        </div>
+        <div>
+          <Label htmlFor="confirm">Confirm new password</Label>
+          <Input
+            id="confirm"
+            type="password"
+            autoComplete="new-password"
+            aria-invalid={pwErrors.confirm ? 'true' : undefined}
+            aria-describedby={pwErrors.confirm ? 'confirm-error' : undefined}
+            {...pwForm.register('confirm')}
+          />
+          <FieldError id="confirm-error">{pwErrors.confirm?.message}</FieldError>
         </div>
         <Button type="submit" loading={pwSubmitting}>
           Update password

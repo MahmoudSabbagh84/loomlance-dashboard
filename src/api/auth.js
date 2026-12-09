@@ -24,8 +24,12 @@ export async function requestPasswordReset(email) {
   if (error) throw mapPostgresError(error)
 }
 
-export async function updatePassword(newPassword) {
-  const { error } = await supabase.auth.updateUser({ password: newPassword })
+// Supabase requires the current password for changes from a signed-in session
+// ("Require current password when updating"); reset links are exempt, so they omit it.
+export async function updatePassword(newPassword, currentPassword) {
+  const attrs = { password: newPassword }
+  if (currentPassword) attrs.current_password = currentPassword
+  const { error } = await supabase.auth.updateUser(attrs)
   if (error) throw mapPostgresError(error)
 }
 

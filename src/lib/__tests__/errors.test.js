@@ -35,6 +35,49 @@ describe('mapPostgresError', () => {
     expect(e.userMessage).toMatch(/something went wrong/i)
   })
 
+  describe('Supabase Auth errors', () => {
+    it('maps a breached (pwned) password to PASSWORD_BREACHED', () => {
+      const e = mapPostgresError({ name: 'AuthWeakPasswordError', code: 'weak_password', reasons: ['pwned'] })
+      expect(e.code).toBe('PASSWORD_BREACHED')
+      expect(e.userMessage).toMatch(/data breach/i)
+    })
+
+    it('maps a password failing the strength rules to PASSWORD_WEAK', () => {
+      const e = mapPostgresError({ name: 'AuthWeakPasswordError', code: 'weak_password', reasons: ['characters'] })
+      expect(e.code).toBe('PASSWORD_WEAK')
+    })
+
+    it('maps a wrong or missing current password', () => {
+      expect(mapPostgresError({ code: 'current_password_mismatch' }).code).toBe('CURRENT_PASSWORD_WRONG')
+      expect(mapPostgresError({ code: 'current_password_required' }).code).toBe('CURRENT_PASSWORD_REQUIRED')
+    })
+
+    it('maps reusing the old password to SAME_PASSWORD', () => {
+      expect(mapPostgresError({ code: 'same_password' }).code).toBe('SAME_PASSWORD')
+    })
+
+    it('tells the user to sign in again when Supabase demands reauthentication', () => {
+      const e = mapPostgresError({ code: 'reauthentication_needed' })
+      expect(e.code).toBe('REAUTH_NEEDED')
+      expect(e.userMessage).toMatch(/sign out and sign back in/i)
+    })
+
+    it('maps wrong login details to INVALID_CREDENTIALS', () => {
+      const e = mapPostgresError({ code: 'invalid_credentials', message: 'Invalid login credentials' })
+      expect(e.code).toBe('INVALID_CREDENTIALS')
+      expect(e.userMessage).toMatch(/wrong email or password/i)
+    })
+
+    it('maps a missing session to SESSION_EXPIRED', () => {
+      expect(mapPostgresError({ name: 'AuthSessionMissingError', message: 'Auth session missing!' }).code)
+        .toBe('SESSION_EXPIRED')
+    })
+
+    it('maps auth rate limits to RATE_LIMITED', () => {
+      expect(mapPostgresError({ code: 'over_request_rate_limit' }).code).toBe('RATE_LIMITED')
+    })
+  })
+
   it('passes through AppError instances unchanged', () => {
     const original = new AppError('STRIPE_NOT_CONNECTED', 'Connect Stripe first')
     expect(mapPostgresError(original)).toBe(original)

@@ -20,10 +20,44 @@ const CODE_MESSAGES = {
   TIER_FEATURE_LOCKED: 'This feature is on a higher tier. Upgrade to use it.',
   UNAUTHORIZED: 'You don’t have permission to do that.',
   NOT_FOUND: 'Couldn’t find what you were looking for.',
+  // Supabase Auth
+  INVALID_CREDENTIALS: 'Wrong email or password.',
+  PASSWORD_WEAK: 'Password doesn’t meet the requirements. Use 8+ characters with an uppercase letter, a lowercase letter, a number and a symbol.',
+  PASSWORD_BREACHED: 'This password has appeared in a data breach. Choose a different one.',
+  CURRENT_PASSWORD_WRONG: 'Your current password is incorrect.',
+  CURRENT_PASSWORD_REQUIRED: 'Enter your current password.',
+  SAME_PASSWORD: 'Your new password must be different from your current one.',
+  REAUTH_NEEDED: 'For your security, sign out and sign back in, then change your password.',
+  SESSION_EXPIRED: 'Your session has expired. Sign in again to continue.',
+  RATE_LIMITED: 'Too many attempts. Wait a minute and try again.',
   UNKNOWN: 'Something went wrong. Please try again.',
 }
 
+// Supabase Auth error codes (AuthApiError.code) → our codes.
+const AUTH_CODES = {
+  invalid_credentials: 'INVALID_CREDENTIALS',
+  current_password_mismatch: 'CURRENT_PASSWORD_WRONG',
+  current_password_required: 'CURRENT_PASSWORD_REQUIRED',
+  same_password: 'SAME_PASSWORD',
+  reauthentication_needed: 'REAUTH_NEEDED',
+  reauthentication_not_valid: 'REAUTH_NEEDED',
+  session_not_found: 'SESSION_EXPIRED',
+  session_expired: 'SESSION_EXPIRED',
+  over_request_rate_limit: 'RATE_LIMITED',
+  over_email_send_rate_limit: 'RATE_LIMITED',
+}
+
+function detectAuthCode(err) {
+  if (err.code === 'weak_password') {
+    return (err.reasons || []).includes('pwned') ? 'PASSWORD_BREACHED' : 'PASSWORD_WEAK'
+  }
+  if (err.name === 'AuthSessionMissingError') return 'SESSION_EXPIRED'
+  return AUTH_CODES[err.code]
+}
+
 function detectCode(supabaseError) {
+  const authCode = detectAuthCode(supabaseError)
+  if (authCode) return authCode
   // pgRST raises P0001 for raise exception; the trigger sets message = code keyword
   if (supabaseError.code === 'P0001' && supabaseError.message) {
     const code = supabaseError.message.trim().split(/\s+/)[0]
