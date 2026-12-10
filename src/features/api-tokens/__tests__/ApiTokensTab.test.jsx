@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 
@@ -15,6 +15,10 @@ vi.mock('@/api/api-tokens', () => ({
 }))
 vi.mock('@/hooks/useProfile', () => ({ useProfile: () => ({ data: undefined }) }))
 vi.mock('@/hooks/useAuth', () => ({ useUser: () => ({ user: { id: 'u1' }, isLoading: false }) }))
+const { useFeatureTour } = vi.hoisted(() => ({
+  useFeatureTour: vi.fn(() => ({ start: vi.fn(), hasSeen: () => false })),
+}))
+vi.mock('@/hooks/useFeatureTour', () => ({ useFeatureTour }))
 
 import ApiTokensTab from '../ApiTokensTab'
 
@@ -28,6 +32,17 @@ function renderTab(tier) {
     </MemoryRouter>
   )
 }
+
+describe('ApiTokensTab guided tour', () => {
+  it('holds the first-visit tour while the Create token dialog is open', async () => {
+    renderTab('tier_2')
+    expect(useFeatureTour).toHaveBeenLastCalledWith('api-tokens', expect.any(Array), { auto: true })
+
+    fireEvent.click(screen.getByRole('button', { name: /^create token$/i }))
+    await screen.findByRole('dialog')
+    expect(useFeatureTour).toHaveBeenLastCalledWith('api-tokens', expect.any(Array), { auto: false })
+  })
+})
 
 describe('ApiTokensTab gating', () => {
   it('free tier sees the upgrade card, not the token table', () => {

@@ -61,7 +61,10 @@ export default function ApiTokensTab({ tier: tierProp } = {}) {
 
   // Free tier renders none of this tab's DOM (see the early return below), so none of the
   // tour's anchors would exist yet — don't attempt to auto-start it until the account is paid.
-  const { start: startTour } = useFeatureTour('api-tokens', TOUR_STEPS, { auto: isPaidTier(tier) })
+  // Never start it over an open dialog: its overlay would block the one-time token secret.
+  const { start: startTour } = useFeatureTour('api-tokens', TOUR_STEPS, {
+    auto: isPaidTier(tier) && !createOpen && !revokeTarget,
+  })
 
   const activeTokens = useMemo(() => tokens ?? [], [tokens])
 

@@ -29,7 +29,8 @@ function writeSeen(tourId, userId, outcome) {
 /**
  * @param {string} tourId stable id, unique per tour (e.g. 'api-tokens')
  * @param {Array} steps Driver.js DriveStep[]
- * @param {{ auto?: boolean }} opts auto=true launches once for a first-time (per-user) visitor
+ * @param {{ auto?: boolean }} opts auto=true launches once for a first-time (per-user) visitor;
+ *   pass false while something (a dialog) must not be covered — the start waits for true again
  */
 export function useFeatureTour(tourId, steps, { auto = true } = {}) {
   const { user } = useUser()
@@ -57,9 +58,13 @@ export function useFeatureTour(tourId, steps, { auto = true } = {}) {
 
   useEffect(() => {
     if (!auto || !user || autoStartedRef.current || readSeen(tourId, user.id)) return
-    autoStartedRef.current = true
     // Let the tab's own content settle (data load, layout) before targeting elements by selector.
-    const t = setTimeout(start, 500)
+    // Mark it started only when it actually starts: if `auto` turns off first (e.g. the user opened
+    // a dialog), the pending start is cancelled and retried once `auto` is back on.
+    const t = setTimeout(() => {
+      autoStartedRef.current = true
+      start()
+    }, 500)
     return () => clearTimeout(t)
   }, [auto, user, tourId, start])
 
