@@ -16,7 +16,7 @@ export function extractBearer(authHeader: string | null): string {
   return m[1].trim()
 }
 
-type Env = { SUPABASE_URL: string; SUPABASE_ANON_KEY: string; SUPABASE_SERVICE_ROLE_KEY: string; JWT_SECRET: string }
+type Env = { SUPABASE_URL: string; SUPABASE_ANON_KEY: string; SUPABASE_SERVICE_ROLE_KEY: string; OWNER_JWT_SIGNING_KEY: string }
 
 export async function authenticate(authHeader: string | null, env: Env): Promise<ApiContext> {
   const secret = extractBearer(authHeader)
@@ -75,5 +75,6 @@ export function assembleArgs(
 
 export function errorResponse(e: unknown): { status: number; body: { error: { code: string; message: string } } } {
   if (e instanceof GateError) return { status: e.status, body: { error: { code: e.code, message: e.message } } }
+  console.error('api unexpected error', e) // details go to the function logs, never to the caller
   return { status: 500, body: { error: { code: 'INTERNAL', message: 'Something went wrong' } } }
 }

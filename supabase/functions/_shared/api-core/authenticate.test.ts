@@ -29,7 +29,7 @@ vi.mock('jsr:@supabase/supabase-js@2', () => ({
 
 import { authenticate } from './run.ts'
 
-const env = { SUPABASE_URL: 'http://x', SUPABASE_ANON_KEY: 'a', SUPABASE_SERVICE_ROLE_KEY: 's', JWT_SECRET: 'j'.repeat(32) }
+const env = { SUPABASE_URL: 'http://x', SUPABASE_ANON_KEY: 'a', SUPABASE_SERVICE_ROLE_KEY: 's', OWNER_JWT_SIGNING_KEY: '' }
 
 describe('authenticate', () => {
   it('refuses a valid token whose owner is banned, before resolving tier', async () => {

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 
-// The `api` + `mcp` edge functions aren't deployed yet (deploy + the JWT_SECRET function secret
+// The `api` + `mcp` edge functions aren't deployed yet (deploy + the OWNER_JWT_SIGNING_KEY function secret
 // are owner steps done after this task). Until then every assertion below would fail against a
 // live app, so the whole spec is gated behind an explicit opt-in — `npx playwright test` stays
 // green pre-deploy, and the owner un-skips with `API_MCP_LIVE=1` once the functions are live.
@@ -15,7 +15,7 @@ const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://zbipqfsqxnvrzhpdj
 const API_BASE = `${SUPABASE_URL.replace(/\/$/, '')}/functions/v1/api/v1`
 
 test.describe('API + MCP e2e', () => {
-  test.skip(!LIVE, 'requires deployed api/mcp functions + JWT_SECRET; run with API_MCP_LIVE=1 after deploy')
+  test.skip(!LIVE, 'requires deployed api/mcp functions + OWNER_JWT_SIGNING_KEY; run with API_MCP_LIVE=1 after deploy')
 
   test('mint tokens in the UI, exercise the gate over HTTP, revoke -> 401', async ({ page, request }) => {
     const stamp = Date.now()
@@ -27,6 +27,14 @@ test.describe('API + MCP e2e', () => {
     await page.locator('#password').fill(PASSWORD)
     await page.getByRole('button', { name: /sign in/i }).click()
     await expect(page).toHaveURL('/')
+
+    // A fresh browser context is always a "first visit", so the tab's guided tour would auto-start
+    // and its overlay intercept clicks. The tour has its own unit tests; mark it seen here.
+    await page.evaluate(() => {
+      const key = Object.keys(localStorage).find((k) => /^sb-.*-auth-token$/.test(k))
+      const userId = key && JSON.parse(localStorage.getItem(key))?.user?.id
+      if (userId) localStorage.setItem(`loomlance.tour.api-tokens.${userId}`, 'seen')
+    })
 
     await page.goto('/profile?tab=api')
     await expect(page.getByRole('button', { name: 'Create token' })).toBeVisible()
@@ -49,6 +57,14 @@ test.describe('API + MCP e2e', () => {
     const me = await meRes.json()
     expect(me.tier).toBe('tier_2')
     expect(me.tools).toContain('list_expenses')
+
+    // 2b. A real data call. /me never touches the database; this one runs under the owner JWT the
+    // The API mints its owner JWT with OWNER_JWT_SIGNING_KEY, so a missing or unimported key shows up here as a 502 (2026-12-09 smoke test).
+    const clientsRes = await request.get(`${API_BASE}/clients`, {
+      headers: { Authorization: `Bearer ${rwSecret}` },
+    })
+    expect(clientsRes.status()).toBe(200)
+    expect(Array.isArray(await clientsRes.json())).toBe(true)
 
     // 3. Create a read-only token; a write call must be gated with 403.
     await page.getByRole('button', { name: 'Create token' }).click()

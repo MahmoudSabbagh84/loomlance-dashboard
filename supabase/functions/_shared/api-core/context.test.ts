@@ -2,25 +2,44 @@
 import { describe, it, expect } from 'vitest'
 import { mintOwnerJwt, assertNotBanned } from './context.ts'
 
-// Decode a JWT payload without verifying (test only).
-function payload(jwt: string) { return JSON.parse(atob(jwt.split('.')[1])) }
+const fromB64url = (s: string) =>
+  Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))
+// Decode a JWT segment without verifying (test only).
+const segment = (jwt: string, i: 0 | 1) => JSON.parse(new TextDecoder().decode(fromB64url(jwt.split('.')[i])))
+
+// A key shaped like `supabase gen signing-key --algorithm ES256` output: a private EC JWK + kid.
+async function makeSigningKey(kid = 'test-kid-1') {
+  const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])
+  const jwk = { ...(await crypto.subtle.exportKey('jwk', pair.privateKey)), kid }
+  return { json: JSON.stringify(jwk), publicKey: pair.publicKey }
+}
 
 describe('mintOwnerJwt', () => {
-  const SECRET = 'test-jwt-secret-at-least-32-bytes-long!!'
-  it('embeds sub + authenticated role', async () => {
-    const jwt = await mintOwnerJwt(SECRET, 'user-123')
-    const p = payload(jwt)
-    expect(p.sub).toBe('user-123')
-    expect(p.role).toBe('authenticated')
+  it('signs ES256 with the imported key, naming it by kid so Supabase can find the public key', async () => {
+    const key = await makeSigningKey('my-kid')
+    const jwt = await mintOwnerJwt(key.json, 'user-123')
+    expect(segment(jwt, 0)).toEqual({ alg: 'ES256', typ: 'JWT', kid: 'my-kid' })
+    const [h, p, s] = jwt.split('.')
+    const valid = await crypto.subtle.verify(
+      { name: 'ECDSA', hash: 'SHA-256' }, key.publicKey, fromB64url(s), new TextEncoder().encode(`${h}.${p}`))
+    expect(valid).toBe(true)
+  })
+  it('embeds sub + authenticated role/audience', async () => {
+    const p = segment(await mintOwnerJwt((await makeSigningKey()).json, 'user-123'), 1)
+    expect(p).toMatchObject({ sub: 'user-123', role: 'authenticated', aud: 'authenticated' })
   })
   it('is short-lived (<= 10 min)', async () => {
-    const jwt = await mintOwnerJwt(SECRET, 'user-123')
-    const p = payload(jwt)
+    const p = segment(await mintOwnerJwt((await makeSigningKey()).json, 'user-123'), 1)
     expect(p.exp - p.iat).toBeLessThanOrEqual(600)
     expect(p.exp - p.iat).toBeGreaterThan(0)
   })
-  it('produces three dot-separated segments', async () => {
-    expect((await mintOwnerJwt(SECRET, 'u')).split('.')).toHaveLength(3)
+  it('refuses a missing or unusable signing key with a message naming the secret', async () => {
+    const { json } = await makeSigningKey()
+    const { kid: _kid, ...noKid } = JSON.parse(json)
+    const { d: _d, ...publicOnly } = JSON.parse(json)
+    for (const bad of [undefined, '', 'not json', JSON.stringify(noKid), JSON.stringify(publicOnly)]) {
+      await expect(mintOwnerJwt(bad as unknown as string, 'u')).rejects.toThrow(/OWNER_JWT_SIGNING_KEY/)
+    }
   })
 })
 

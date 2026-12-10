@@ -66,28 +66,37 @@ Flagged by the Supabase security advisor; a stolen password is the cheapest way 
 **Pro plan and above only** — on the Free plan the option is greyed out/absent; then skip this step
 (non-blocking for the API deploy) and revisit if the project moves to Pro.
 
-## 2. Set the JWT secret (REQUIRED — the owner-JWT minting needs it)
+## 2. Give the API its own JWT signing key (REQUIRED — the owner-JWT minting needs it)
 
-`buildContext` mints a short-lived owner JWT (HS256) so capability handlers run under the caller's
-RLS. It signs with `JWT_SECRET`, which is **not** auto-injected — set it explicitly.
+`buildContext` mints a short-lived owner JWT so capability handlers run under the caller's RLS.
+It signs **ES256 with our own key** (`OWNER_JWT_SIGNING_KEY`: a private EC P-256 JWK with a `kid`),
+imported into the project as a JWT signing key so the Data API trusts it.
 
-Get the value from: **Supabase Dashboard → Project Settings → API → JWT Settings → JWT Secret**.
+> Why not the legacy JWT secret: the project moved to JWT signing keys (current key = ES256), and
+> Supabase does not reveal signing-key secrets in that system. 2026-12-09 a wrong value was saved as
+> `JWT_SECRET`, every data call failed, and no copyable dashboard value matched the anon key's
+> signature. Supabase's documented route for minting your own JWTs is importing your own key.
 
-```bash
-npx supabase secrets set JWT_SECRET="<paste the project's JWT secret>"
-```
+1. Generate the key **into a file** (never print it; the `kid` is the only part worth showing):
+   ```bash
+   node -e "const c=require('crypto'),fs=require('fs');const {privateKey}=c.generateKeyPairSync('ec',{namedCurve:'P-256'});const j=privateKey.export({format:'jwk'});const k={kty:j.kty,kid:c.randomUUID(),d:j.d,crv:j.crv,x:j.x,y:j.y},s=JSON.stringify(k);fs.writeFileSync('private.jwk.json',s);fs.writeFileSync('secret.env','OWNER_JWT_SIGNING_KEY=\''+s+'\'\n');console.log('kid',k.kid,'sha256',c.createHash('sha256').update(s).digest('hex'))"
+   ```
+   (Do this outside the repo, e.g. a temp folder.)
+2. Save it as the edge secret: `npx supabase@2 secrets set --env-file secret.env --project-ref zbipqfsqxnvrzhpdjvvy`.
+   Check: `secrets list` shows `OWNER_JWT_SIGNING_KEY` with the sha256 printed in step 1.
+3. Import it: Dashboard → Project Settings → JWT Keys → **JWT Signing Keys** → create a **standby key**
+   → ECC (P-256) → import an existing private key → paste the contents of `private.jwk.json`.
+   Check: `https://zbipqfsqxnvrzhpdjvvy.supabase.co/auth/v1/.well-known/jwks.json` lists the `kid`.
+4. Delete `private.jwk.json` and `secret.env`. If the key is ever lost or leaked, generate a new one,
+   import it, update the secret, then revoke the old key in the dashboard (no other change needed).
 
 > `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` are auto-injected into edge
-> functions — do NOT set those.
+> functions — do NOT set those. `JWT_SECRET` is no longer used.
 
-> ⚠️ **Checked 2026-12-07: the project signs logins with an ES256 signing key** (the project's
-> `/auth/v1/.well-known/jwks.json` publishes one EC P-256 key). The legacy anon key is still enabled,
-> which means the **legacy JWT secret is still trusted**, so HS256 owner JWTs should verify today.
-> Paste the **Legacy JWT secret** (Dashboard → Project Settings → JWT Keys → Legacy JWT secret).
-> **Do not revoke the legacy JWT secret or disable the legacy API keys while the API depends on it** —
-> every data call would start failing. The step-5 data call is the canary: if `/me` works but
-> `/clients` 401s, this is why. Lasting fix (before any legacy-key cleanup): stop minting owner JWTs
-> from the shared secret (revisit `_shared/api-core/context.ts:mintOwnerJwt`).
+> ⚠️ This key can mint a token for **any** user, exactly as the legacy secret could. It lives only in
+> the edge secret and the project's signing keys. **Do not revoke it while the API depends on it**:
+> every data call would fail. The step-5 data call is the canary: if `/me` works but `/clients`
+> returns 502 (DB_ERROR), the key is missing, not imported, or revoked.
 
 ## 3. Deploy the two edge functions
 
@@ -114,14 +123,15 @@ Log into `app.loomlance.com` → **Settings → API & MCP → Create token** (re
 TOKEN="lmnc_rw_..."
 BASE="https://zbipqfsqxnvrzhpdjvvy.supabase.co/functions/v1"
 
-# whoami — does NOT need JWT_SECRET (no DB), proves auth + tier gate
+# whoami — does NOT need the signing key (no DB), proves auth + tier gate
 curl -s "$BASE/api/v1/me" -H "Authorization: Bearer $TOKEN" | jq
 #   expect: {"tier":"tier_2"|"tier_1", "scope":"read_write", "tools":[...]}
 
-# a real data call — DOES need JWT_SECRET (RLS via owner JWT)
+# a real data call — DOES need OWNER_JWT_SIGNING_KEY (RLS via owner JWT)
 curl -s "$BASE/api/v1/clients" -H "Authorization: Bearer $TOKEN" | jq 'length'
-#   expect: your client count. If this 401/500s while /me works → JWT_SECRET wrong
-#   or asymmetric signing keys (see the watch item in step 2).
+#   expect: your client count. If this 502s (DB_ERROR) while /me works → signing key missing or not imported (step 2)
+#   or revoked. Before 2026-12-09 this failure came back as 200 [] — db.ts check()/rows() now
+#   surface it.
 
 # MCP handshake
 curl -s "$BASE/mcp" -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
@@ -135,8 +145,11 @@ curl -s "$BASE/mcp" -H "Authorization: Bearer $TOKEN" -H "Content-Type: applicat
 ## 6. Full live E2E
 
 ```bash
-API_MCP_LIVE=1 npx playwright test tests/e2e/api-mcp.spec.js
-#   mint → whoami (tier_2, has list_expenses) → read-only write denied (403) → revoke → 401
+API_MCP_LIVE=1 E2E_USER_EMAIL=demo@loomlance.com E2E_USER_PASSWORD='<demo password>' \
+  npx playwright test tests/e2e/api-mcp.spec.js
+#   mint → whoami (tier_2, has list_expenses) → GET /clients 200 (owner-JWT canary)
+#   → read-only write denied (403) → revoke → 401. A failed run can leave an active ZZ-e2e-* token:
+#   revoke leftovers (api_tokens.revoked_at) before moving on.
 ```
 
 If a selector needs a tweak at first live run, it's isolated to that one spec.

@@ -1,5 +1,5 @@
 // supabase/functions/_shared/api-core/run.test.ts
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { extractBearer, matchRest, errorResponse, assembleArgs, runCapability } from './run.ts'
 import { GateError } from './gate.ts'
 import '../api-core/capabilities.ts' // populate registry
@@ -46,6 +46,20 @@ describe('errorResponse', () => {
   it('maps unknown errors to 500 generic', () => {
     const r = errorResponse(new Error('boom'))
     expect(r.status).toBe(500); expect(r.body.error.code).toBe('INTERNAL')
+  })
+  it('logs an unknown error (e.g. a misconfigured signing key) but keeps it out of the response', () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const boom = new Error('OWNER_JWT_SIGNING_KEY is not set')
+    const r = errorResponse(boom)
+    expect(log).toHaveBeenCalledWith(expect.any(String), boom)
+    expect(JSON.stringify(r.body)).not.toContain('OWNER_JWT_SIGNING_KEY')
+    log.mockRestore()
+  })
+  it('does not log expected GateErrors (401s/403s are normal traffic)', () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    errorResponse(new GateError('INVALID_TOKEN', 'Invalid API token', 401))
+    expect(log).not.toHaveBeenCalled()
+    log.mockRestore()
   })
 })
 

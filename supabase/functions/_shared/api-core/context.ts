@@ -11,13 +11,28 @@ const b64url = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 const jsonSeg = (o: unknown) => b64url(new TextEncoder().encode(JSON.stringify(o)))
 
-export async function mintOwnerJwt(jwtSecret: string, userId: string): Promise<string> {
+// The owner JWT is signed with our own ES256 key (a private EC JWK with a kid), imported into the
+// project as a JWT signing key so Data API trusts it. Supabase never reveals its own signing keys
+// once a project uses the signing-keys system, so minting with the legacy JWT secret is a dead end.
+// ECDSA signatures from Web Crypto are already the raw r||s form that JWS ES256 expects.
+async function importSigningKey(signingKeyJwk: string): Promise<{ key: CryptoKey; kid: string }> {
+  const misconfigured = (why: string) => new Error(`OWNER_JWT_SIGNING_KEY ${why}`)
+  if (!signingKeyJwk) throw misconfigured('is not set')
+  let jwk: JsonWebKey & { kid?: string }
+  try { jwk = JSON.parse(signingKeyJwk) } catch { throw misconfigured('is not a JSON Web Key') }
+  if (jwk.kty !== 'EC' || jwk.crv !== 'P-256' || !jwk.d) throw misconfigured('must be a private EC P-256 key')
+  if (!jwk.kid) throw misconfigured('has no kid')
+  const { kid, ...keyData } = jwk
+  const key = await crypto.subtle.importKey('jwk', keyData, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign'])
+  return { key, kid }
+}
+
+export async function mintOwnerJwt(signingKeyJwk: string, userId: string): Promise<string> {
+  const { key, kid } = await importSigningKey(signingKeyJwk)
   const iat = Math.floor(Date.now() / 1000)
-  const header = jsonSeg({ alg: 'HS256', typ: 'JWT' })
+  const header = jsonSeg({ alg: 'ES256', typ: 'JWT', kid })
   const body = jsonSeg({ sub: userId, role: 'authenticated', aud: 'authenticated', iat, exp: iat + 300 })
-  const key = await crypto.subtle.importKey(
-    'raw', new TextEncoder().encode(jwtSecret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
-  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${header}.${body}`))
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode(`${header}.${body}`))
   return `${header}.${body}.${b64url(new Uint8Array(sig))}`
 }
 
@@ -50,12 +65,12 @@ export async function assertNotBanned(serviceDb: SupabaseClient, userId: string)
 }
 
 export async function buildContext(
-  env: { SUPABASE_URL: string; SUPABASE_ANON_KEY: string; SUPABASE_SERVICE_ROLE_KEY: string; JWT_SECRET: string },
+  env: { SUPABASE_URL: string; SUPABASE_ANON_KEY: string; SUPABASE_SERVICE_ROLE_KEY: string; OWNER_JWT_SIGNING_KEY: string },
   serviceDb: SupabaseClient,
   resolved: { userId: string; scope: TokenScope; tokenId: string },
 ): Promise<ApiContext> {
   const tier = await getSubscriptionTier(serviceDb, resolved.userId)
-  const ownerJwt = await mintOwnerJwt(env.JWT_SECRET, resolved.userId)
+  const ownerJwt = await mintOwnerJwt(env.OWNER_JWT_SIGNING_KEY, resolved.userId)
   const db = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY, {
     global: { headers: { Authorization: `Bearer ${ownerJwt}` } }, auth: { persistSession: false, autoRefreshToken: false },
   })

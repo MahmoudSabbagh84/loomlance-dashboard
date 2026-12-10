@@ -6,7 +6,7 @@ import '../_shared/api-core/capabilities.ts' // populate the registry (all group
 
 const env = () => ({
   SUPABASE_URL: Deno.env.get('SUPABASE_URL')!, SUPABASE_ANON_KEY: Deno.env.get('SUPABASE_ANON_KEY')!,
-  SUPABASE_SERVICE_ROLE_KEY: Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, JWT_SECRET: Deno.env.get('JWT_SECRET')!,
+  SUPABASE_SERVICE_ROLE_KEY: Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, OWNER_JWT_SIGNING_KEY: Deno.env.get('OWNER_JWT_SIGNING_KEY')!,
 })
 
 Deno.serve(async (req) => {
