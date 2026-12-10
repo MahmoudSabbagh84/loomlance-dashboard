@@ -31,8 +31,8 @@ import { register } from '../registry.ts'
 import { FEATURES } from '../../tier.ts'
 import type { ApiContext } from '../types.ts'
 import { uuid, text, date, dateTime, currency, bool, money, COLS } from '../schema.ts'
+import { check, rows } from '../db.ts'
 
-const rows = (r: { data: unknown }) => r.data ?? []
 
 // ---- Time (TIME_TRACKING, Freelancer+) ----
 register({ name: 'list_time_entries', feature: FEATURES.TIME_TRACKING, access: 'read',
@@ -66,11 +66,12 @@ register({ name: 'log_time', feature: FEATURES.TIME_TRACKING, access: 'write',
     // coalesce(te.hourly_rate, 0) — would silently bill the line at $0.
     let hourlyRate: number | null = null
     if (a.contract_id) {
-      const { data: contract } = await ctx.db.from('contracts').select('hourly_rate').eq('id', a.contract_id).single()
+      // check(): a failed lookup must stop the write, not fall through to another rate.
+      const contract = check(await ctx.db.from('contracts').select('hourly_rate').eq('id', a.contract_id).single())
       hourlyRate = (contract as { hourly_rate?: number } | null)?.hourly_rate ?? null
     }
     if (hourlyRate == null) {
-      const { data: profile } = await ctx.db.from('profiles').select('default_hourly_rate').eq('id', ctx.userId).single()
+      const profile = check(await ctx.db.from('profiles').select('default_hourly_rate').eq('id', ctx.userId).single())
       hourlyRate = (profile as { default_hourly_rate?: number } | null)?.default_hourly_rate ?? null
     }
     const row: Record<string, unknown> = {
@@ -79,7 +80,7 @@ register({ name: 'log_time', feature: FEATURES.TIME_TRACKING, access: 'write',
       duration_minutes: Math.round(minutes), description: a.description ?? '', hourly_rate: hourlyRate,
     }
     if (a.billable !== undefined) row.billable = a.billable
-    return (await ctx.db.from('time_entries').insert(row).select(COLS.timeEntries).single()).data
+    return check(await ctx.db.from('time_entries').insert(row).select(COLS.timeEntries).single())
   } })
 
 register({ name: 'generate_invoice_from_time', feature: FEATURES.TIME_TRACKING, access: 'write',
@@ -87,7 +88,7 @@ register({ name: 'generate_invoice_from_time', feature: FEATURES.TIME_TRACKING, 
   input: { type: 'object', properties: { project_id: uuid }, required: ['project_id'] },
   rest: { method: 'POST', path: '/v1/time/generate-invoice' },
   handler: async (ctx, a) =>
-    (await ctx.db.rpc('generate_invoice_from_time_for_project', { p_project_id: a.project_id })).data })
+    check(await ctx.db.rpc('generate_invoice_from_time_for_project', { p_project_id: a.project_id })) })
 
 // ---- Expenses (EXPENSES, Studio only) ----
 register({ name: 'list_expenses', feature: FEATURES.EXPENSES, access: 'read',
@@ -114,15 +115,15 @@ register({ name: 'create_expense', feature: FEATURES.EXPENSES, access: 'write',
       client_id: a.client_id ?? null, spent_on: a.spent_on ?? new Date().toISOString().slice(0, 10),
     }
     if (a.billable !== undefined) row.billable = a.billable
-    return (await ctx.db.from('expenses').insert(row).select(COLS.expenses).single()).data
+    return check(await ctx.db.from('expenses').insert(row).select(COLS.expenses).single())
   } })
 
 register({ name: 'generate_invoice_from_expenses', feature: FEATURES.EXPENSES, access: 'write',
   summary: 'Append unbilled expenses for a project onto its draft invoice',
   input: { type: 'object', properties: { project_id: uuid, currency }, required: ['project_id'] },
   rest: { method: 'POST', path: '/v1/expenses/generate-invoice' },
-  handler: async (ctx, a) => (await ctx.db.rpc('generate_invoice_from_expenses_for_project',
-    { p_project_id: a.project_id, p_currency: a.currency ?? 'USD' })).data })
+  handler: async (ctx, a) => check(await ctx.db.rpc('generate_invoice_from_expenses_for_project',
+    { p_project_id: a.project_id, p_currency: a.currency ?? 'USD' })) })
 
 // ---- Change requests (CHANGE_REQUESTS, Freelancer+) — created draft/unsent ----
 register({ name: 'list_change_requests', feature: FEATURES.CHANGE_REQUESTS, access: 'read',
@@ -143,7 +144,7 @@ register({ name: 'create_change_request', feature: FEATURES.CHANGE_REQUESTS, acc
     project_id: uuid, title: text(200), description: text(5000),
     amount: money, currency }, required: ['project_id', 'title', 'amount'] },
   rest: { method: 'POST', path: '/v1/change-requests' },
-  handler: async (ctx, a) => (await ctx.db.from('change_requests').insert({
+  handler: async (ctx, a) => check(await ctx.db.from('change_requests').insert({
     user_id: ctx.userId, project_id: a.project_id, title: a.title, description: a.description ?? '',
     amount: a.amount, currency: a.currency ?? 'USD', status: 'draft',    // forced — never sent here
-  }).select(COLS.changeRequests).single()).data })
+  }).select(COLS.changeRequests).single()) })

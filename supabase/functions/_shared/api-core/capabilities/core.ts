@@ -19,8 +19,8 @@ import { register } from '../registry.ts'
 import { GateError } from '../gate.ts'
 import type { ApiContext } from '../types.ts'
 import { uuid, text, date, currency, money, PROJECT_STATUS, INVOICE_STATUS, COLS, INVOICE_WITH_LINES } from '../schema.ts'
+import { check, rows } from '../db.ts'
 
-const rows = (r: { data: unknown }) => r.data ?? []
 
 // ---- Clients ----
 register({ name: 'list_clients', feature: null, access: 'read',
@@ -31,15 +31,15 @@ register({ name: 'list_clients', feature: null, access: 'read',
 register({ name: 'get_client', feature: null, access: 'read',
   summary: 'Get one client by id', input: { type: 'object', properties: { id: uuid }, required: ['id'] },
   rest: { method: 'GET', path: '/v1/clients/:id' },
-  handler: async (ctx, a) => (await ctx.db.from('clients').select(COLS.clients).eq('id', a.id).maybeSingle()).data })
+  handler: async (ctx, a) => check(await ctx.db.from('clients').select(COLS.clients).eq('id', a.id).maybeSingle()) })
 
 register({ name: 'create_client', feature: null, access: 'write',
   summary: 'Create a client',
   input: { type: 'object', properties: { name: text(200), email: text(254), company: text(200) }, required: ['name'] },
   rest: { method: 'POST', path: '/v1/clients' },
-  handler: async (ctx, a) => (await ctx.db.from('clients')
+  handler: async (ctx, a) => check(await ctx.db.from('clients')
     .insert({ user_id: ctx.userId, name: a.name, email: a.email ?? null, company: a.company ?? null })
-    .select(COLS.clients).single()).data })
+    .select(COLS.clients).single()) })
 
 register({ name: 'update_client', feature: null, access: 'write',
   summary: 'Update a client\'s editable fields',
@@ -48,7 +48,7 @@ register({ name: 'update_client', feature: null, access: 'write',
   handler: async (ctx, a) => {
     const patch: Record<string, unknown> = {}
     for (const k of ['name', 'email', 'company']) if (a[k] !== undefined) patch[k] = a[k]
-    return (await ctx.db.from('clients').update(patch).eq('id', a.id).select(COLS.clients).single()).data
+    return check(await ctx.db.from('clients').update(patch).eq('id', a.id).select(COLS.clients).single())
   } })
 
 // ---- Projects ----
@@ -66,7 +66,7 @@ register({ name: 'list_projects', feature: null, access: 'read',
 register({ name: 'get_project', feature: null, access: 'read',
   summary: 'Get one project by id', input: { type: 'object', properties: { id: uuid }, required: ['id'] },
   rest: { method: 'GET', path: '/v1/projects/:id' },
-  handler: async (ctx, a) => (await ctx.db.from('projects').select(COLS.projects).eq('id', a.id).maybeSingle()).data })
+  handler: async (ctx, a) => check(await ctx.db.from('projects').select(COLS.projects).eq('id', a.id).maybeSingle()) })
 
 register({ name: 'create_project', feature: null, access: 'write',
   summary: 'Create a project',
@@ -77,7 +77,7 @@ register({ name: 'create_project', feature: null, access: 'write',
     // default applies, rather than sending an explicit null that would violate the constraint.
     const row: Record<string, unknown> = { user_id: ctx.userId, name: a.name, client_id: a.client_id, status: a.status ?? 'active' }
     if (a.color !== undefined) row.color = a.color
-    return (await ctx.db.from('projects').insert(row).select(COLS.projects).single()).data
+    return check(await ctx.db.from('projects').insert(row).select(COLS.projects).single())
   } })
 
 register({ name: 'update_project', feature: null, access: 'write',
@@ -87,7 +87,7 @@ register({ name: 'update_project', feature: null, access: 'write',
   handler: async (ctx, a) => {
     const patch: Record<string, unknown> = {}
     for (const k of ['name', 'status', 'color']) if (a[k] !== undefined) patch[k] = a[k]
-    return (await ctx.db.from('projects').update(patch).eq('id', a.id).select(COLS.projects).single()).data
+    return check(await ctx.db.from('projects').update(patch).eq('id', a.id).select(COLS.projects).single())
   } })
 
 // ---- Tasks (kanban) ----
@@ -109,14 +109,14 @@ register({ name: 'create_task', feature: null, access: 'write',
   handler: async (ctx, a) => {
     let columnId = a.column_id as string | undefined
     if (!columnId) {
-      const col = (await ctx.db.from('kanban_columns').select('id')
-        .eq('project_id', a.project_id).order('position').limit(1).maybeSingle()).data as { id: string } | null
+      const col = check(await ctx.db.from('kanban_columns').select('id')
+        .eq('project_id', a.project_id).order('position').limit(1).maybeSingle()) as { id: string } | null
       if (!col) throw new GateError('NO_BOARD_COLUMNS', 'Project has no board columns', 422)
       columnId = col.id
     }
-    return (await ctx.db.from('tasks')
+    return check(await ctx.db.from('tasks')
       .insert({ user_id: ctx.userId, project_id: a.project_id, column_id: columnId, title: a.title })
-      .select(COLS.tasks).single()).data
+      .select(COLS.tasks).single())
   } })
 
 register({ name: 'update_task', feature: null, access: 'write',
@@ -126,7 +126,7 @@ register({ name: 'update_task', feature: null, access: 'write',
   handler: async (ctx, a) => {
     const patch: Record<string, unknown> = {}
     for (const k of ['title', 'column_id']) if (a[k] !== undefined) patch[k] = a[k]
-    return (await ctx.db.from('tasks').update(patch).eq('id', a.id).select(COLS.tasks).single()).data
+    return check(await ctx.db.from('tasks').update(patch).eq('id', a.id).select(COLS.tasks).single())
   } })
 
 // ---- Contracts (read-only in v1) ----
@@ -142,7 +142,7 @@ register({ name: 'list_contracts', feature: null, access: 'read',
 register({ name: 'get_contract', feature: null, access: 'read',
   summary: 'Get one contract by id', input: { type: 'object', properties: { id: uuid }, required: ['id'] },
   rest: { method: 'GET', path: '/v1/contracts/:id' },
-  handler: async (ctx, a) => (await ctx.db.from('contracts').select(COLS.contracts).eq('id', a.id).maybeSingle()).data })
+  handler: async (ctx, a) => check(await ctx.db.from('contracts').select(COLS.contracts).eq('id', a.id).maybeSingle()) })
 
 // ---- Invoices ----
 register({ name: 'list_invoices', feature: null, access: 'read',
@@ -160,7 +160,7 @@ register({ name: 'get_invoice', feature: null, access: 'read',
   summary: 'Get one invoice with its line items',
   input: { type: 'object', properties: { id: uuid }, required: ['id'] },
   rest: { method: 'GET', path: '/v1/invoices/:id' },
-  handler: async (ctx, a) => (await ctx.db.from('invoices').select(INVOICE_WITH_LINES).eq('id', a.id).maybeSingle()).data })
+  handler: async (ctx, a) => check(await ctx.db.from('invoices').select(INVOICE_WITH_LINES).eq('id', a.id).maybeSingle()) })
 
 register({ name: 'create_draft_invoice', feature: null, access: 'write',
   summary: 'Create a DRAFT invoice with line items (never sends). Status is always draft.',
@@ -196,5 +196,5 @@ register({ name: 'create_draft_invoice', feature: null, access: 'write',
     }))
     const lineItemsRes = (await ctx.db.from('invoice_line_items').insert(lines)) as { error: unknown }
     if (lineItemsRes.error) throw new GateError('WRITE_FAILED', 'Could not create invoice line items', 500)
-    return (await ctx.db.from('invoices').select(INVOICE_WITH_LINES).eq('id', inv.id).single()).data
+    return check(await ctx.db.from('invoices').select(INVOICE_WITH_LINES).eq('id', inv.id).single())
   } })

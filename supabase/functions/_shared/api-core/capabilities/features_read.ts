@@ -39,8 +39,8 @@ import { FEATURES } from '../../tier.ts'
 import type { ApiContext } from '../types.ts'
 import { uuid, date } from '../schema.ts'
 import { iso, revenueReport, plReport, agingReport, timeReport, type DateRange } from '../../reports.ts'
+import { check, rows } from '../db.ts'
 
-const rows = (r: { data: unknown }) => r.data ?? []
 
 // Mirrors src/api/reports.js's nextDay(): turns an inclusive `to` date into the exclusive upper
 // bound of a half-open UTC-day range, so `.lt(col, nextDay(to))` includes all of `to`'s day.
