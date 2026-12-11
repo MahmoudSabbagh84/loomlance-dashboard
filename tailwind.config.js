@@ -28,7 +28,7 @@ export default {
         info: 'var(--color-info)',
       },
       fontFamily: {
-        sans: ['Outfit', 'system-ui', '-apple-system', 'sans-serif'],
+        sans: ['Archivo', 'Archivo Fallback', 'system-ui', '-apple-system', 'sans-serif'],
       },
     },
   },

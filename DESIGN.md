@@ -20,29 +20,31 @@ colors:
   info: "#2D74D6"
 typography:
   display:
-    fontFamily: "Outfit, system-ui, -apple-system, sans-serif"
+    fontFamily: "Archivo, 'Archivo Fallback', system-ui, -apple-system, sans-serif"
     fontSize: "1.875rem"
     fontWeight: 600
     lineHeight: 1.1
     letterSpacing: "-0.02em"
+    fontVariation: "'wdth' 110"
   headline:
-    fontFamily: "Outfit, system-ui, -apple-system, sans-serif"
+    fontFamily: "Archivo, 'Archivo Fallback', system-ui, -apple-system, sans-serif"
     fontSize: "1.25rem"
     fontWeight: 600
     lineHeight: 1.2
     letterSpacing: "-0.01em"
+    fontVariation: "'wdth' 110"
   title:
-    fontFamily: "Outfit, system-ui, -apple-system, sans-serif"
+    fontFamily: "Archivo, 'Archivo Fallback', system-ui, -apple-system, sans-serif"
     fontSize: "1rem"
     fontWeight: 600
     lineHeight: 1.3
   body:
-    fontFamily: "Outfit, system-ui, -apple-system, sans-serif"
+    fontFamily: "Archivo, 'Archivo Fallback', system-ui, -apple-system, sans-serif"
     fontSize: "0.875rem"
     fontWeight: 400
     lineHeight: 1.5
   label:
-    fontFamily: "Outfit, system-ui, -apple-system, sans-serif"
+    fontFamily: "Archivo, 'Archivo Fallback', system-ui, -apple-system, sans-serif"
     fontSize: "0.75rem"
     fontWeight: 500
     lineHeight: 1.4
@@ -97,7 +99,7 @@ components:
 
 LoomLance is the post-login app where a freelance developer runs the business of their business — clients, contracts, invoices, time, expenses, money. The interface is the control room for that operation: everything legible at a glance, status always unambiguous, and nothing competing for attention. The operator stays calm because the surface is calm. This is software people trust with their livelihood, so it earns that trust by being quiet, predictable, and exact — never flashy, never anxious, never shouting.
 
-The system is **light-first on cool, near-white neutrals** (a true off-white at near-zero chroma, deliberately *not* the warm cream/sand that marks AI-default UIs), with a **confident violet** as the brand's single voice and a small, disciplined set of status hues. Depth is restrained: surfaces are flat by default and earn a shadow only when they rise (a primary button, a popover, a modal). Type is one family — Outfit — carrying the whole hierarchy through weight and size, so the page reads as one calm system rather than a collage. A full dark theme mirrors every token for low-light work.
+The system is **light-first on cool, near-white neutrals** (a true off-white at near-zero chroma, deliberately *not* the warm cream/sand that marks AI-default UIs), with a **confident violet** as the brand's single voice and a small, disciplined set of status hues. Depth is restrained: surfaces are flat by default and earn a shadow only when they rise (a primary button, a popover, a modal). Type is one family — Archivo, the same self-hosted files as loomlance.com — carrying the whole hierarchy through weight, size and width, so the app and the site read as one product and the page reads as one calm system rather than a collage. A full dark theme mirrors every token for low-light work.
 
 What it explicitly rejects: the **generic SaaS template** (gradient hero, identical icon-card grids, Bootstrap-default spacing — "could be any startup") and **cluttered enterprise accounting** (QuickBooks/SAP dropdown-soup density and joyless gray walls). LoomLance must feel lighter, calmer, and more focused than the legacy tools it replaces.
 
@@ -105,7 +107,7 @@ What it explicitly rejects: the **generic SaaS template** (gradient hero, identi
 - Cool near-white neutrals (never cream/warm); the data, not the chrome, is the hero.
 - One confident violet voice + a tight status palette; both light and dark themes hold WCAG AA.
 - Flat by default; shadows are a response to state, not a decoration.
-- One typeface (Outfit), full hierarchy by weight/size; numbers are tabular and aligned.
+- One typeface (Archivo), full hierarchy by weight/size, with the wide cut for page titles; numbers are tabular and aligned.
 - Refined, restrained controls (6–8px radii, muted-fill inputs, understated hovers).
 
 ## 2. Colors
@@ -137,19 +139,21 @@ A cool, composed neutral field carrying one confident violet voice and a small s
 
 ## 3. Typography
 
-**Display / Body / Label Font:** Outfit (with `system-ui, -apple-system, sans-serif` fallback). One family for everything.
+**Display / Body / Label Font:** Archivo (Omnibus-Type, SIL OFL 1.1), a variable family self-hosted from `public/fonts/` (latin preloaded, latin-ext on demand; no third-party font requests). Fallback: `'Archivo Fallback'` (Arial resized to Archivo's metrics so text doesn't jump on swap), then `system-ui, -apple-system, sans-serif`. One family for everything, and the same files as loomlance.com.
 
-**Character:** Outfit is a low-contrast geometric sans — clean, modern, quietly confident, with enough warmth to avoid feeling clinical. A single family across the whole hierarchy keeps the surface calm and coherent; contrast comes from weight and size, never from a second typeface. OpenType features `cv11` + `ss01` are enabled for more legible single-story glyphs.
+**Character:** Archivo is a grotesque with a width axis — engineered, exact, and settled rather than friendly-geometric, which suits software trusted with money and contracts. A single family across the whole hierarchy keeps the surface calm and coherent; contrast comes from weight, size and width, never from a second typeface. Its wide cut (`font-stretch: 110%`) is the brand's display voice on the marketing site; inside the app it is reserved for page titles (every `h1`) so the app stays dense. Archivo ships `tnum`, so `tabular-nums` aligns money and hours.
 
 ### Hierarchy
-- **Display** (600, `1.875rem`/clamp on marketing-ish surfaces, line-height 1.1, tracking −0.02em): auth screens, the occasional hero moment. Rare inside the app.
-- **Headline** (600, `1.25rem`, tracking −0.01em): page titles (`PageHeader` h1).
-- **Title** (600, `1rem`): card titles, section headers, dialog titles.
+- **Display** (600, `1.875rem`/clamp on marketing-ish surfaces, line-height 1.1, tracking −0.02em, wide cut): auth screens, the occasional hero moment. Rare inside the app.
+- **Headline** (600, `1.25rem`, tracking −0.01em, wide cut via the global `h1` rule): page titles (`PageHeader` h1).
+- **Title** (600, `1rem`, normal width): card titles, section headers, dialog titles (h2/h3).
 - **Body** (400, `0.875rem`, line-height 1.5): the app's base size — form values, table cells, descriptions. Cap prose at 65–75ch.
 - **Label** (500, `0.75rem`): field labels, badges, table headers, metadata. Sentence case by default.
 
 ### Named Rules
-**The One-Family Rule.** Outfit carries the entire hierarchy. Never introduce a second display or body face; hierarchy is weight (400/500/600) and size, not a font pairing.
+**The One-Family Rule.** Archivo carries the entire hierarchy. Never introduce a second display or body face; hierarchy is weight (400/500/600), size and width, not a font pairing.
+
+**The Wordmark Rule.** The name is always the `Wordmark` component (`src/components/ui/Wordmark.jsx`): "Loom" in Ink, "Lance" in Signal Violet, bold, tight tracking, normal width — identical to the header on loomlance.com. Never hand-set the two spans or recolor them.
 
 **The Tabular-Number Rule.** Money, hours, dates, invoice numbers, and any aligned figures use tabular/`tabular-nums` and right-align in tables. Numbers are first-class content here — they must line up.
 
@@ -205,7 +209,7 @@ Controls are **refined and restrained** — composed, quiet, never drawing atten
 - **Do** let Signal Violet (`#6D45F0`) carry one meaning — actionable/active — used confidently across actions, links, selection, and data emphasis.
 - **Do** keep neutrals cool (hue ~230) or zero-chroma. The page background is Paper (`#FBFBFD`), a true near-white.
 - **Do** make numbers tabular and right-aligned in tables; money/hours/dates are first-class content.
-- **Do** carry the full type hierarchy in Outfit via weight and size; cap prose at 65–75ch.
+- **Do** carry the full type hierarchy in Archivo via weight and size (wide cut for page titles only); cap prose at 65–75ch.
 - **Do** hold WCAG AA in both light and dark: body text ≥4.5:1 (use Ink/Slate), visible focus ring, reduced-motion alternatives, status reinforced by icon/label.
 
 ### Don't:
@@ -213,7 +217,7 @@ Controls are **refined and restrained** — composed, quiet, never drawing atten
 - **Don't** recreate **cluttered enterprise accounting** — no dropdown soup, no dense intimidating forms, no joyless gray walls. Lighter and more focused than QuickBooks/SAP, always.
 - **Don't** use warm neutrals — no cream, sand, beige, parchment, or warm-gray. That's the AI-default tell and it breaks the composed calm.
 - **Don't** use Fog (`#8A95A5`) for body or any essential text — it's for hints/placeholders/disabled only (it does not meet AA as body). Bump to Slate or Ink for anything that must be read.
-- **Don't** introduce a second brand color or a second typeface. One violet voice, one family (Outfit).
+- **Don't** introduce a second brand color or a second typeface, or load fonts from a third party. One violet voice, one family (Archivo), served from our own domain.
 - **Don't** use a `border-left`/`border-right` color stripe as an accent, gradient text, or decorative glassmorphism (cross-register bans).
 - **Don't** put a shadow on a resting card or nest cards inside cards.
 - **Don't** convey status with color alone — always pair with an icon or label.

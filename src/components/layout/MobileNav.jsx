@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useLocation } from 'react-router-dom'
 import { Menu, X } from 'lucide-react'
 import { SidebarNav } from './SidebarNav'
+import { Wordmark } from '@/components/ui/Wordmark'
 import { useFocusTrap } from '@/hooks/useFocusTrap'
 
 export function MobileNav() {
@@ -44,10 +45,7 @@ export function MobileNav() {
                 <div className="flex h-16 items-center justify-between border-b border-border px-4">
                   <div className="flex items-center gap-2">
                     <img src="/logo.png" alt="" className="size-9" />
-                    <span className="text-base font-semibold tracking-tight">
-                      <span className="text-primary">Loom</span>
-                      <span className="text-fg-muted">Lance</span>
-                    </span>
+                    <Wordmark className="text-lg" />
                   </div>
                   <button
                     onClick={() => setOpen(false)}

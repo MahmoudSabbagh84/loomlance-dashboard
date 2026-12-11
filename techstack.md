@@ -24,7 +24,7 @@ It reflects the current state of the codebase (Phase 1 foundation rebuild) and i
 | Unit tests | **Vitest** + **Testing Library** + jsdom |
 | E2E / verification | **Playwright** |
 | Linting | **ESLint 9** (flat config) |
-| Typeface | **Outfit** (Google Fonts) |
+| Typeface | **Archivo** (self-hosted variable font, `public/fonts/`) |
 
 ---
 
@@ -44,7 +44,7 @@ It reflects the current state of the codebase (Phase 1 foundation rebuild) and i
 - **Tailwind CSS 3.4** + **PostCSS 8** + **autoprefixer**.
 - **Token-based theming:** all colors are CSS custom properties in `src/styles/tokens.css`, mapped to Tailwind color utilities in `tailwind.config.js` (`bg-bg`, `text-fg`, `bg-primary`, `border-border`, `bg-success`, …). Rewriting the tokens repaints the entire app.
 - **Light + dark themes** (dark is the default), toggled via a `data-theme` attribute on `<html>` and persisted to `localStorage`. "Slate Pro" identity: slate surfaces, **violet** accent, compact density.
-- **Typography:** **Outfit** (geometric sans) loaded from Google Fonts; numerals use `tabular-nums`.
+- **Typography:** **Archivo** (variable grotesque) self-hosted from `public/fonts/`, shared with loomlance.com; numerals use `tabular-nums`; page titles use the 110% wide cut.
 - **`cn` utility** — `clsx` + `tailwind-merge` for conditional, conflict-free class names.
 - A small **micro-interaction** (`animate-pop-in`) defined in `src/styles/tailwind.css` for menus/modals.
 

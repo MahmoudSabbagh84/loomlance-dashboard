@@ -77,7 +77,7 @@ All colors are CSS custom properties on `:root` (light) and `:root[data-theme='d
 
 ## 3. Typography
 
-- **Typeface:** **Outfit** (geometric sans), loaded from Google Fonts; fallback `system-ui, -apple-system, sans-serif`. Set as Tailwind's `sans` family and the `body` font.
+- **Typeface:** **Archivo** (variable grotesque, SIL OFL), self-hosted from `public/fonts/` — the same files as loomlance.com, no Google Fonts. Fallback `'Archivo Fallback'` (metric-matched Arial), then `system-ui, -apple-system, sans-serif`. Set as Tailwind's `sans` family and the `body` font; page titles (`h1`) use the 110% wide cut. The name is always the `Wordmark` component.
 - **Headings:** weight 600–700, tight tracking (`tracking-tight`, ≈ `-0.01em` to `-0.02em`) on larger sizes.
   - Page titles: `text-xl font-semibold tracking-tight` (via `PageHeader`).
   - Section headings: `text-sm font-semibold`.

@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/Input'
 import { Label } from '@/components/ui/Label'
 import { FieldError } from '@/components/ui/FieldError'
 import { Card } from '@/components/ui/Card'
+import { Wordmark } from '@/components/ui/Wordmark'
 import { AuthShell } from '@/features/auth/AuthShell'
 import * as auth from '@/api/auth'
 import { setRememberMe, getRememberMe, getRememberedEmail, setRememberedEmail } from '@/lib/authStorage'
@@ -59,9 +60,8 @@ export default function LoginPage() {
     <AuthShell>
       <div className="mb-7 text-center">
           <img src="/logo.png" alt="" className="mx-auto mb-4 size-14" />
-          <h1 className="text-3xl font-semibold tracking-tight">
-            <span className="text-primary">Loom</span>
-            <span className="text-fg-muted">Lance</span>
+          <h1>
+            <Wordmark className="text-3xl" />
           </h1>
           <p className="mt-2 text-sm text-fg-muted">Weave it all together</p>
         </div>

@@ -48,7 +48,7 @@
       "refersTo": "button-primary",
       "description": "The one confident action on a screen — Signal Violet with a faint violet lift.",
       "html": "<button class=\"ds-btn-primary\">Send invoice</button>",
-      "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 14px;border:none;border-radius:6px;background:var(--color-primary);color:var(--color-primary-fg);font:500 14px/1 'Outfit',system-ui,sans-serif;box-shadow:0 1px 2px 0 color-mix(in srgb,var(--color-primary) 20%,transparent);cursor:pointer;transition:background .15s,transform .1s}.ds-btn-primary:hover{background:var(--color-primary-hover)}.ds-btn-primary:active{transform:scale(.98)}.ds-btn-primary:focus-visible{outline:none;box-shadow:0 0 0 2px var(--color-bg),0 0 0 4px var(--color-primary)}"
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 14px;border:none;border-radius:6px;background:var(--color-primary);color:var(--color-primary-fg);font:500 14px/1 'Archivo','Archivo Fallback',system-ui,sans-serif;box-shadow:0 1px 2px 0 color-mix(in srgb,var(--color-primary) 20%,transparent);cursor:pointer;transition:background .15s,transform .1s}.ds-btn-primary:hover{background:var(--color-primary-hover)}.ds-btn-primary:active{transform:scale(.98)}.ds-btn-primary:focus-visible{outline:none;box-shadow:0 0 0 2px var(--color-bg),0 0 0 4px var(--color-primary)}"
     },
     {
       "name": "Secondary Button",
@@ -56,7 +56,7 @@
       "refersTo": "button-secondary",
       "description": "Quiet companion action — muted fill, hairline border that strengthens on hover.",
       "html": "<button class=\"ds-btn-secondary\">Cancel</button>",
-      "css": ".ds-btn-secondary{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 14px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg-muted);color:var(--color-fg);font:500 14px/1 'Outfit',system-ui,sans-serif;cursor:pointer;transition:border-color .15s,background .15s}.ds-btn-secondary:hover{border-color:var(--color-border-strong);background:var(--color-bg-elevated)}.ds-btn-secondary:active{transform:scale(.98)}.ds-btn-secondary:focus-visible{outline:none;box-shadow:0 0 0 2px var(--color-bg),0 0 0 4px var(--color-primary)}"
+      "css": ".ds-btn-secondary{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 14px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg-muted);color:var(--color-fg);font:500 14px/1 'Archivo','Archivo Fallback',system-ui,sans-serif;cursor:pointer;transition:border-color .15s,background .15s}.ds-btn-secondary:hover{border-color:var(--color-border-strong);background:var(--color-bg-elevated)}.ds-btn-secondary:active{transform:scale(.98)}.ds-btn-secondary:focus-visible{outline:none;box-shadow:0 0 0 2px var(--color-bg),0 0 0 4px var(--color-primary)}"
     },
     {
       "name": "Ghost Button",
@@ -64,7 +64,7 @@
       "refersTo": "button-ghost",
       "description": "Lowest-emphasis action — no fill until hover; for toolbars and row actions.",
       "html": "<button class=\"ds-btn-ghost\">Duplicate</button>",
-      "css": ".ds-btn-ghost{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 14px;border:none;border-radius:6px;background:transparent;color:var(--color-fg-muted);font:500 14px/1 'Outfit',system-ui,sans-serif;cursor:pointer;transition:color .15s,background .15s}.ds-btn-ghost:hover{color:var(--color-fg);background:var(--color-bg-muted)}.ds-btn-ghost:focus-visible{outline:none;box-shadow:0 0 0 2px var(--color-bg),0 0 0 4px var(--color-primary)}"
+      "css": ".ds-btn-ghost{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 14px;border:none;border-radius:6px;background:transparent;color:var(--color-fg-muted);font:500 14px/1 'Archivo','Archivo Fallback',system-ui,sans-serif;cursor:pointer;transition:color .15s,background .15s}.ds-btn-ghost:hover{color:var(--color-fg);background:var(--color-bg-muted)}.ds-btn-ghost:focus-visible{outline:none;box-shadow:0 0 0 2px var(--color-bg),0 0 0 4px var(--color-primary)}"
     },
     {
       "name": "Text Input",
@@ -72,7 +72,7 @@
       "refersTo": "input",
       "description": "Muted-fill field that 'wakes up' to a white surface + violet border on focus.",
       "html": "<input class=\"ds-input\" placeholder=\"Search clients…\">",
-      "css": ".ds-input{box-sizing:border-box;height:36px;width:240px;padding:0 12px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg-muted);color:var(--color-fg);font:400 14px/1.5 'Outfit',system-ui,sans-serif;transition:border-color .15s,background .15s,box-shadow .15s}.ds-input::placeholder{color:var(--color-fg-subtle)}.ds-input:hover{border-color:var(--color-border-strong)}.ds-input:focus{outline:none;border-color:var(--color-primary);background:var(--color-bg-elevated);box-shadow:0 0 0 2px color-mix(in srgb,var(--color-primary) 25%,transparent)}"
+      "css": ".ds-input{box-sizing:border-box;height:36px;width:240px;padding:0 12px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg-muted);color:var(--color-fg);font:400 14px/1.5 'Archivo','Archivo Fallback',system-ui,sans-serif;transition:border-color .15s,background .15s,box-shadow .15s}.ds-input::placeholder{color:var(--color-fg-subtle)}.ds-input:hover{border-color:var(--color-border-strong)}.ds-input:focus{outline:none;border-color:var(--color-primary);background:var(--color-bg-elevated);box-shadow:0 0 0 2px color-mix(in srgb,var(--color-primary) 25%,transparent)}"
     },
     {
       "name": "Card",
@@ -80,7 +80,7 @@
       "refersTo": "card",
       "description": "Flat at rest — Pure Surface + hairline border on the Paper page. Never nested, never shadowed at rest.",
       "html": "<div class=\"ds-card\"><h3 class=\"ds-card-title\">Acme Corp</h3><p class=\"ds-card-body\">3 active projects · $4,200 outstanding</p></div>",
-      "css": ".ds-card{box-sizing:border-box;width:280px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg-elevated);padding:16px}.ds-card-title{margin:0 0 4px;font:600 16px/1.3 'Outfit',system-ui,sans-serif;color:var(--color-fg)}.ds-card-body{margin:0;font:400 14px/1.5 'Outfit',system-ui,sans-serif;color:var(--color-fg-muted)}"
+      "css": ".ds-card{box-sizing:border-box;width:280px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg-elevated);padding:16px}.ds-card-title{margin:0 0 4px;font:600 16px/1.3 'Archivo','Archivo Fallback',system-ui,sans-serif;color:var(--color-fg)}.ds-card-body{margin:0;font:400 14px/1.5 'Archivo','Archivo Fallback',system-ui,sans-serif;color:var(--color-fg-muted)}"
     },
     {
       "name": "Status Badge (Paid)",
@@ -88,7 +88,7 @@
       "refersTo": "card",
       "description": "Status pill — low-tint background + matching ink + an icon. Never color alone.",
       "html": "<span class=\"ds-badge ds-badge-paid\"><svg viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><polyline points=\"20 6 9 17 4 12\"/></svg>Paid</span>",
-      "css": ".ds-badge{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:9999px;font:500 12px/1.4 'Outfit',system-ui,sans-serif}.ds-badge-paid{background:color-mix(in srgb,var(--color-success) 14%,transparent);color:var(--color-success)}"
+      "css": ".ds-badge{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:9999px;font:500 12px/1.4 'Archivo','Archivo Fallback',system-ui,sans-serif}.ds-badge-paid{background:color-mix(in srgb,var(--color-success) 14%,transparent);color:var(--color-success)}"
     },
     {
       "name": "Nav Item",
@@ -96,24 +96,25 @@
       "refersTo": "button-ghost",
       "description": "Sidebar/top nav link — Slate at rest, Ink on hover, Signal Violet + violet wash when active.",
       "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-item ds-nav-item-active\">Invoices</a><a class=\"ds-nav-item\">Clients</a></nav>",
-      "css": ".ds-nav{display:flex;flex-direction:column;gap:2px;width:200px}.ds-nav-item{display:flex;align-items:center;padding:8px 12px;border-radius:6px;font:500 14px/1 'Outfit',system-ui,sans-serif;color:var(--color-fg-muted);text-decoration:none;cursor:pointer;transition:color .15s,background .15s}.ds-nav-item:hover{color:var(--color-fg);background:var(--color-bg-muted)}.ds-nav-item-active{color:var(--color-primary);background:color-mix(in srgb,var(--color-primary) 10%,transparent)}"
+      "css": ".ds-nav{display:flex;flex-direction:column;gap:2px;width:200px}.ds-nav-item{display:flex;align-items:center;padding:8px 12px;border-radius:6px;font:500 14px/1 'Archivo','Archivo Fallback',system-ui,sans-serif;color:var(--color-fg-muted);text-decoration:none;cursor:pointer;transition:color .15s,background .15s}.ds-nav-item:hover{color:var(--color-fg);background:var(--color-bg-muted)}.ds-nav-item-active{color:var(--color-primary);background:color-mix(in srgb,var(--color-primary) 10%,transparent)}"
     }
   ],
   "narrative": {
     "northStar": "The Calm Control Room",
-    "overview": "LoomLance is the control room where a freelance developer runs the business of their business — clients, contracts, invoices, time, money. Everything is legible at a glance, status is always unambiguous, and nothing competes for attention. The operator stays calm because the surface is calm. Light-first on cool near-white neutrals (deliberately not warm cream), one confident violet voice, a tight status palette, flat-by-default depth, and a single typeface (Outfit) carrying the whole hierarchy. A full dark theme mirrors every token.",
+    "overview": "LoomLance is the control room where a freelance developer runs the business of their business — clients, contracts, invoices, time, money. Everything is legible at a glance, status is always unambiguous, and nothing competes for attention. The operator stays calm because the surface is calm. Light-first on cool near-white neutrals (deliberately not warm cream), one confident violet voice, a tight status palette, flat-by-default depth, and a single typeface (Archivo, self-hosted, the same files as loomlance.com) carrying the whole hierarchy. A full dark theme mirrors every token.",
     "keyCharacteristics": [
       "Cool near-white neutrals (never cream/warm); the data, not the chrome, is the hero.",
       "One confident violet voice + a tight status palette; both light and dark hold WCAG AA.",
       "Flat by default; shadows are a response to state, not decoration.",
-      "One typeface (Outfit), full hierarchy by weight/size; numbers tabular and aligned.",
+      "One typeface (Archivo), full hierarchy by weight/size, wide cut for page titles; numbers tabular and aligned.",
       "Refined, restrained controls (6–8px radii, muted-fill inputs, understated hovers)."
     ],
     "rules": [
       { "name": "The Confident-Voice Rule", "body": "Signal Violet is the only brand color and always means actionable/active. Use it freely across actions, links, selection, and data emphasis — never decoratively, never a second brand hue beside it.", "section": "colors" },
       { "name": "The Cool-Neutral Rule", "body": "Neutrals tint toward blue (hue ~230) or stay zero-chroma. Cream/sand/beige/warm-gray is forbidden — it reads as generic-AI.", "section": "colors" },
       { "name": "The Status-Never-Alone Rule", "body": "A status color is always reinforced by an icon, label, or text. Color alone never conveys state.", "section": "colors" },
-      { "name": "The One-Family Rule", "body": "Outfit carries the entire hierarchy. Never add a second display or body face; hierarchy is weight and size.", "section": "typography" },
+      { "name": "The One-Family Rule", "body": "Archivo carries the entire hierarchy. Never add a second display or body face; hierarchy is weight, size and width.", "section": "typography" },
+      { "name": "The Wordmark Rule", "body": "The name is always the Wordmark component: \"Loom\" in Ink, \"Lance\" in Signal Violet, bold, tight tracking, normal width — identical to the loomlance.com header.", "section": "typography" },
       { "name": "The Tabular-Number Rule", "body": "Money, hours, dates, invoice numbers use tabular figures and right-align in tables.", "section": "typography" },
       { "name": "The Flat-By-Default Rule", "body": "Cards, panels, rows, and inputs are flat at rest — border + tone only. Shadows are reserved for what's actionable (primary button) or transient (overlays).", "section": "elevation" }
     ],
@@ -122,7 +123,7 @@
       "Do let Signal Violet (#6D45F0) carry one meaning — actionable/active — used confidently across actions, links, selection, and data emphasis.",
       "Do keep neutrals cool (hue ~230) or zero-chroma; the page background is Paper (#FBFBFD), a true near-white.",
       "Do make numbers tabular and right-aligned in tables; money/hours/dates are first-class content.",
-      "Do carry the full type hierarchy in Outfit via weight and size; cap prose at 65–75ch.",
+      "Do carry the full type hierarchy in Archivo via weight and size (wide cut for page titles only); cap prose at 65–75ch.",
       "Do hold WCAG AA in light and dark: body ≥4.5:1 (Ink/Slate), visible focus ring, reduced-motion alternatives, status reinforced by icon/label."
     ],
     "donts": [
