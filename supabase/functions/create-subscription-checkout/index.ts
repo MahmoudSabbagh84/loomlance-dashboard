@@ -1,9 +1,18 @@
-// create-subscription-checkout — authenticated. Creates (or reuses) a Stripe Customer for the
-// caller and starts a SUBSCRIPTION Checkout Session with a 14-day trial for the chosen plan.
+// create-subscription-checkout — authenticated. Puts the caller on the chosen plan.
 // This is LoomLance's own platform billing (charging the freelancer) — distinct from the
 // Stripe Connect flow (clients paying the freelancer's invoices).
 //
+// One live subscription per customer (rules in _shared/planChange.ts):
+// - no subscription yet → a SUBSCRIPTION Checkout Session; the 14-day trial only if this
+//   customer has never had a subscription before
+// - trialing/active → change the price on that subscription in place (trial: no charge, same
+//   trial end; paying: the prorated difference is charged now and the change applies only
+//   once that payment succeeds)
+// - past_due/unpaid/incomplete/paused → refuse; fix billing in the portal first
+//
 // Body: { plan: 'freelancer' | 'studio', period: 'monthly' | 'annual' }
+// Returns: { url } (go to Stripe: Checkout, or the invoice to pay for a switch) or
+//          { switched: true } (changed in place; the webhook updates the profile's tier).
 // Price IDs come from env (not hardcoded); the webhook derives the tier from the product's
 // metadata.tier, so this stays price-id-agnostic for mapping.
 //
@@ -14,6 +23,7 @@
 import Stripe from 'npm:stripe@^16'
 import { createClient } from 'jsr:@supabase/supabase-js@2'
 import { corsHeadersFor, json as jsonBase } from '../_shared/cors.ts'
+import { decidePlanChange, summarizeSubscription, switchParams } from '../_shared/planChange.ts'
 
 const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY') ?? '', { apiVersion: '2024-06-20' })
 
@@ -55,12 +65,32 @@ Deno.serve(async (req) => {
       await admin.from('profiles').update({ stripe_customer_id: customerId }).eq('id', user.id)
     }
 
+    // Everything this customer has ever subscribed to; Stripe is the source of truth.
+    const { data: subs } = await stripe.subscriptions.list({ customer: customerId, status: 'all', limit: 100 })
+    const change = decidePlanChange(subs.map(summarizeSubscription), priceId)
+
+    if (change.kind === 'same') return json({ error: 'You’re already on this plan.' }, 409)
+    if (change.kind === 'fix_billing') {
+      return json({ error: 'Your subscription has a payment that needs attention. Sort it out in Manage billing, then change plan.' }, 409)
+    }
+    if (change.kind === 'switch') {
+      const updated = await stripe.subscriptions.update(change.subscriptionId, switchParams(change, priceId))
+      if (updated.pending_update) {
+        // The prorated charge didn't go through (declined, or the bank wants confirmation).
+        // Nothing changed yet: the switch applies once this invoice is paid.
+        const invoice = updated.latest_invoice as Stripe.Invoice | null
+        if (invoice?.hosted_invoice_url) return json({ url: invoice.hosted_invoice_url })
+        return json({ error: 'Your card was declined, so your plan hasn’t changed. Update it in Manage billing and try again.' }, 402)
+      }
+      return json({ switched: true })
+    }
+
     const siteUrl = Deno.env.get('PUBLIC_SITE_URL') ?? ''
     const session = await stripe.checkout.sessions.create({
       mode: 'subscription',
       customer: customerId,
       line_items: [{ price: priceId, quantity: 1 }],
-      subscription_data: { trial_period_days: 14, metadata: { user_id: user.id } },
+      subscription_data: { ...(change.trial ? { trial_period_days: 14 } : {}), metadata: { user_id: user.id } },
       success_url: `${siteUrl}/profile?tab=subscription&upgraded=1`,
       cancel_url: `${siteUrl}/profile?tab=subscription`,
       metadata: { user_id: user.id },

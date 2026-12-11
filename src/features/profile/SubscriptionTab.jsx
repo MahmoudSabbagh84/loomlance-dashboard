@@ -5,9 +5,11 @@ import { ExternalLink, Loader2, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { Card } from '@/components/ui/Card'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { useProfile } from '@/hooks/useProfile'
 import { useBilling } from '@/hooks/useBilling'
 import { formatDate } from '@/lib/date'
+import { planButton } from '@/lib/trial'
 import { TrialCountdown } from '@/features/subscription/TrialCountdown'
 
 // Display prices mirror the Stripe Prices (see the pricing spec). The actual charge comes from
@@ -28,6 +30,9 @@ export function SubscriptionTab() {
   const canceling = !!profile?.subscription_cancel_at_period_end
   const [period, setPeriod] = useState('monthly')
   const { loading, startCheckout, openPortal } = useBilling()
+  // trial | subscribe | switch | fix_billing: what a paid-plan button does for this account
+  const action = planButton(profile)
+  const [confirming, setConfirming] = useState(null) // the plan a subscriber is switching to
 
   // After returning from Checkout (?upgraded=1) the subscription webhook is async, so poll the
   // profile for a few seconds until the new plan/status shows.
@@ -92,7 +97,9 @@ export function SubscriptionTab() {
         ) : null}
         {tier === 'free' ? (
           <p className="mt-3 text-xs text-fg-muted">
-            You’re on the free Solo plan. Start a 14-day trial of a paid plan below — card required, cancel anytime before it ends.
+            {action === 'trial'
+              ? 'You’re on the free Solo plan. Start a 14-day trial of a paid plan below — card required, cancel anytime before it ends.'
+              : 'You’re on the free Solo plan. Pick a paid plan below to subscribe — card required.'}
           </p>
         ) : null}
       </Card>
@@ -132,13 +139,17 @@ export function SubscriptionTab() {
                     <span className="text-sm font-normal text-fg-muted">/{period === 'annual' ? 'yr' : 'mo'}</span>
                   </p>
                   <p className="mt-1 text-xs text-fg-muted">{plan.blurb}</p>
-                  {isUpgrade ? (
+                  {isUpgrade && action === 'fix_billing' ? (
+                    <Button className="mt-3 w-full" variant="secondary" onClick={openPortal} loading={loading === 'portal'}>
+                      Fix billing first
+                    </Button>
+                  ) : isUpgrade ? (
                     <Button
                       className="mt-3 w-full"
-                      onClick={() => startCheckout(plan.id, period)}
+                      onClick={() => (action === 'switch' ? setConfirming(plan) : startCheckout(plan.id, period))}
                       loading={loading === `${plan.id}:${period}`}
                     >
-                      Start 14-day trial
+                      {action === 'switch' ? `Switch to ${plan.name}` : action === 'subscribe' ? 'Subscribe' : 'Start 14-day trial'}
                     </Button>
                   ) : isCurrent ? (
                     <Button className="mt-3 w-full" variant="secondary" disabled>Current plan</Button>
@@ -152,10 +163,35 @@ export function SubscriptionTab() {
             })}
           </div>
           <p className="text-xs text-fg-muted">
-            Plan changes and cancellations are handled in the billing portal (Manage billing).
+            Upgrades happen here. Downgrades and cancellations are in Manage billing.
           </p>
         </Card>
       ) : null}
+
+      <ConfirmDialog
+        open={!!confirming}
+        title={confirming ? `Switch to ${confirming.name}?` : ''}
+        body={confirming ? switchSummary({ plan: confirming, period, status, periodEnd }) : null}
+        confirmLabel="Switch plan"
+        loading={!!confirming && loading === `${confirming.id}:${period}`}
+        onCancel={() => setConfirming(null)}
+        onConfirm={async () => {
+          await startCheckout(confirming.id, period)
+          setConfirming(null)
+        }}
+      />
     </div>
   )
+}
+
+// What switching costs, in plain words. Trialing: nothing now, the trial end date stays.
+// Paying: Stripe charges the new plan's price for the rest of the period minus the credit for
+// what's left of the current plan (a change of billing period restarts the period today).
+function switchSummary({ plan, period, status, periodEnd }) {
+  const price = period === 'annual' ? `$${plan.annual}/yr` : `$${plan.monthly}/mo`
+  if (status === 'trialing') {
+    const until = periodEnd ? ` until ${formatDate(periodEnd)}` : ''
+    return `Your trial continues${until}, with nothing to pay now. After that, ${plan.name} is ${price}.`
+  }
+  return `You’ll be charged the difference today, with credit for what’s left of your current plan. After that, ${plan.name} is ${price}.`
 }
